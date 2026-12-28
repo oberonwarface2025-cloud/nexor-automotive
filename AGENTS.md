@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project architecture
+- Use TanStack Start with the home experience in `src/routes/index.tsx`; this project presents Nexor Launcher as a frontend-only product site.
+- Define shared visual tokens and responsive presentation in `src/styles.css` to keep the product identity consistent.
