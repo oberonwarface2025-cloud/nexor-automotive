@@ -30,35 +30,35 @@
 }
 :root {
   color-scheme: dark;
-  --background: oklch(0.13 0.008 155);
-  --foreground: oklch(0.94 0.008 145);
-  --card: oklch(0.18 0.01 155);
-  --primary: oklch(0.88 0.012 150);
-  --primary-foreground: oklch(0.16 0.012 155);
-  --secondary: oklch(0.23 0.012 155);
-  --muted: oklch(0.19 0.01 155);
-  --muted-foreground: oklch(0.68 0.012 150);
-  --accent: oklch(0.29 0.025 155);
-  --border: oklch(0.29 0.012 155);
+  --background: oklch(0.105 0.003 260);
+  --foreground: oklch(0.95 0.004 260);
+  --card: oklch(0.16 0.004 260);
+  --primary: oklch(0.91 0.006 260);
+  --primary-foreground: oklch(0.14 0.004 260);
+  --secondary: oklch(0.215 0.005 260);
+  --muted: oklch(0.17 0.004 260);
+  --muted-foreground: oklch(0.68 0.006 260);
+  --accent: oklch(0.255 0.008 260);
+  --border: oklch(0.275 0.005 260);
   --destructive: oklch(0.65 0.19 25);
   --mint: oklch(0.78 0.105 157);
-  --mint-light: oklch(0.19 0.025 157);
+  --mint-light: oklch(0.16 0.018 157);
   --sand: oklch(0.82 0.105 78);
   --blue: oklch(0.78 0.105 235);
-  --device: oklch(0.075 0.008 155);
-  --screen: oklch(0.105 0.01 155);
-  --screen-card: oklch(0.17 0.012 155);
-  --screen-muted: oklch(0.65 0.013 150);
-  --screen-text: oklch(0.95 0.009 140);
+  --device: oklch(0.055 0.003 260);
+  --screen: oklch(0.085 0.004 260);
+  --screen-card: oklch(0.15 0.005 260);
+  --screen-muted: oklch(0.66 0.006 260);
+  --screen-text: oklch(0.96 0.004 260);
   --album: oklch(0.62 0.105 161);
   --album-dark: oklch(0.34 0.065 162);
-  --shadow-device: 0 30px 48px -22px oklch(0.02 0.01 160 / 85%), 0 2px 6px oklch(0.02 0.01 160 / 55%);
+  --shadow-device: 0 30px 48px -22px oklch(0.01 0.002 260 / 88%), 0 2px 6px oklch(0.01 0.002 260 / 60%);
 }
 @layer base {
   * { box-sizing: border-box; border-color: var(--border); }
-  html { scroll-behavior: smooth; scroll-padding-top: 100px; }
-  body { margin: 0; background: var(--background); color: var(--foreground); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
-  button, a { -webkit-tap-highlight-color: transparent; }
+  html { min-height: 100%; color-scheme: dark; background: var(--background); scroll-behavior: smooth; scroll-padding-top: 100px; }
+  body { min-height: 100vh; margin: 0; background: var(--background); color: var(--foreground); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+  #root { min-height: 100vh; background: var(--background); color: var(--foreground); }\n  button, a { -webkit-tap-highlight-color: transparent; }
   button { cursor: pointer; }
   a { text-decoration: none; color: inherit; }
   button, input { font: inherit; }
