@@ -131,3 +131,41 @@
 }
 @media (max-width: 370px) { .hero h1 { font-size: 42px; }.hero-actions { flex-direction: column; }.hero-note { font-size: 7px; }.weather { display: none; }.launcher-dock { gap: 6px; }.dock-volume { display: none; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; animation: none !important; } }
+
+/* Landing page polish: clearer purchase path and more comfortable browsing */
+.site-header { position: sticky; top: 0; z-index: 20; background: color-mix(in oklch, var(--background) 88%, transparent); backdrop-filter: blur(18px); }
+.header-inner { padding-inline: 4px; }
+.header-cta { background: var(--primary); color: var(--primary-foreground); border-color: transparent; font-weight: 650; }
+.header-cta:hover { background: var(--foreground); color: var(--background); }
+.hero { position: relative; isolation: isolate; padding-top: 82px; padding-bottom: 64px; }
+.hero::before { content: ""; position: absolute; z-index: -1; width: min(760px, 90vw); height: 380px; left: 50%; top: 20px; transform: translateX(-50%); background: radial-gradient(ellipse, color-mix(in oklch, var(--mint) 10%, transparent), transparent 68%); pointer-events: none; }
+.hero h1 { line-height: 1.04; }
+.hero > p { max-width: 620px; margin-inline: auto; }
+.button-primary { box-shadow: 0 8px 24px color-mix(in oklch, var(--mint) 12%, transparent); }
+.button-primary:hover { background: var(--foreground); color: var(--background); }
+.product-canvas { border: 1px solid color-mix(in oklch, var(--mint) 13%, var(--border)); }
+.device { transition: transform .35s ease, box-shadow .35s ease; }
+.product-canvas:hover .device { transform: perspective(1800px) rotateX(1deg) translateY(-3px); box-shadow: 0 36px 58px -24px oklch(0.01 0.002 260 / 92%), 0 2px 8px oklch(0.01 0.002 260 / 65%); }
+.personalization { gap: 18px; }
+.theme-swatch { transition: transform .2s ease, outline-color .2s ease; }
+.theme-swatch:hover { transform: scale(1.12); }
+.feature-card { transition: transform .22s ease, border-color .22s ease, background .22s ease; }
+.feature-card:hover { transform: translateY(-4px); border-color: color-mix(in oklch, var(--mint) 32%, var(--border)); background: color-mix(in oklch, var(--muted) 88%, var(--mint-light)); }
+.feature-card h3 { line-height: 1.35; }
+.faq-list summary { min-height: 62px; }
+.faq-list summary:hover { color: var(--foreground); }
+.closing-cta { border: 1px solid color-mix(in oklch, var(--mint) 15%, var(--border)); }
+.closing-cta .button { min-width: 220px; }
+.site-footer { padding-bottom: 8px; }
+@media (max-width: 760px) {
+  .hero { padding-top: 54px; padding-bottom: 40px; }
+  .hero h1 { line-height: 1.08; }
+  .hero-actions { flex-wrap: wrap; }
+  .hero-actions .button-primary { min-width: 215px; }
+  .product-canvas { border: 1px solid color-mix(in oklch, var(--mint) 12%, var(--border)); }
+  .personalization { align-items: flex-start; }
+  .closing-cta .button { min-width: 0; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .device, .feature-card, .theme-swatch { transition: none !important; }
+}
