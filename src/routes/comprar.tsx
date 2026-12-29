@@ -14,7 +14,7 @@ import type { Tables } from "@/integrations/supabase/types";
 
 type PublicProduct = Pick<Tables<"products">, "name" | "description" | "price_cents" | "currency" | "active">;
 type Checkout = { method: "pix"; order_id: string; access_token: string; qr_code: string | null; qr_code_base64: string | null; qr_error?: boolean; status?: string } | { method: "card"; checkout_url: string; order_id: string; access_token: string };
-type OrderAccess = { status: string; approved: boolean; download_url?: string | null; error?: string };
+type OrderAccess = { status: string; approved: boolean; download_url?: string | null; payment_message?: string | null; download_message?: string | null; status_detail?: string | null; error?: string };
 
 export const Route = createFileRoute("/comprar")({
   head: () => ({ meta: [
@@ -40,6 +40,7 @@ function PurchasePage() {
     const { data, error: invokeError } = await paymentsSupabase.functions.invoke("order-access", { body: { order_id: id, access_token: token } });
     if (invokeError) throw invokeError;
     if (data?.error) throw new Error(data.error);
+    setError("");
     setOrderStatus(data as OrderAccess);
   }, []);
 
@@ -68,7 +69,7 @@ function PurchasePage() {
   useEffect(() => {
     const terminal = ["rejected", "cancelled", "refunded", "chargeback"];
     if (!orderId || !accessToken || (orderStatus?.approved && orderStatus.download_url) || terminal.includes(orderStatus?.status ?? "")) return;
-    const timer = window.setInterval(() => { void checkOrder(orderId, accessToken).catch(() => undefined); }, 5000);
+    const timer = window.setInterval(() => { void checkOrder(orderId, accessToken).catch((cause) => setError(cause instanceof Error ? cause.message : "Falha temporária ao consultar o pagamento. Tentando novamente.")); }, 5000);
     return () => window.clearInterval(timer);
   }, [orderId, accessToken, orderStatus?.approved, orderStatus?.download_url, orderStatus?.status, checkOrder]);
 
@@ -182,7 +183,7 @@ function PurchasePage() {
               <p className="mt-4 text-center text-[11px] text-white/40">Aguardando confirmação do pagamento...</p>
             </div>}
             {orderStatus && <div role="status" className="mt-4 rounded-lg border border-white/10 bg-black/20 p-4 text-xs">
-              {orderStatus.approved ? <><p className="flex items-center gap-2 text-emerald-200"><CheckCircle2 size={16} /> Pagamento aprovado!</p>{orderStatus.download_url ? <a href={orderStatus.download_url} className="mt-4 flex items-center justify-center gap-2 rounded-lg bg-white px-4 py-3 font-semibold text-black"><Download size={15} /> Baixar Nexor Launcher</a> : <p className="mt-2 text-white/50">Seu pagamento foi confirmado. O APK ainda não está publicado no painel administrativo.</p>}</> : <p className="text-white/55">Status do pedido: {orderStatus.status}. A página verifica a confirmação automaticamente.</p>}
+              {orderStatus.approved ? <><p className="flex items-center gap-2 text-emerald-200"><CheckCircle2 size={16} /> Pagamento aprovado!</p>{orderStatus.download_url ? <a href={orderStatus.download_url} className="mt-4 flex items-center justify-center gap-2 rounded-lg bg-white px-4 py-3 font-semibold text-black"><Download size={15} /> Baixar Nexor Launcher</a> : <p className="mt-2 text-white/50">{orderStatus.download_message || "Pagamento confirmado. A versão oficial ainda não está disponível para download."}</p>}</> : <><p className="text-white/55">{orderStatus.payment_message || (orderStatus.status === "pending" ? "Aguardando confirmação do pagamento pelo Mercado Pago." : "Status do pedido: " + orderStatus.status + ".")}</p><button type="button" disabled={busy} onClick={() => void checkOrder(orderId, accessToken).catch((cause) => setError(cause instanceof Error ? cause.message : "Não foi possível verificar o pagamento agora."))} className="mt-3 w-full rounded-lg border border-white/15 px-3 py-2.5 text-xs text-white hover:bg-white/5 disabled:opacity-50">{busy ? "Verificando..." : "Verificar pagamento agora"}</button></>}
             </div>}
             <div className="mt-5 flex items-center justify-center gap-2 text-[10px] text-white/30"><ShieldCheck size={14} /> Pagamento processado pelo Mercado Pago</div>
             <div className="mt-6 border-t border-white/[0.07] pt-5 text-[10px] leading-5 text-white/30"><p className="flex items-center gap-2"><Check size={12} /> Liberação somente após confirmação do pagamento</p><p className="mt-1 flex items-center gap-2"><Check size={12} /> Link individual de download com validade de 15 minutos</p></div>
