@@ -19,7 +19,11 @@ function getNotificationPaymentId(body: Record<string, any>, url: URL) {
 
 async function signatureOK(req: Request, paymentId: string) {
   const secret = Deno.env.get("MERCADOPAGO_WEBHOOK_SECRET");
-  if (!secret) return true;
+  // Falha fechada: sem segredo configurado, nenhuma notificação é confiável.
+  if (!secret) {
+    console.error("mp-webhook: MERCADOPAGO_WEBHOOK_SECRET não configurado.");
+    return false;
+  }
 
   const signature = req.headers.get("x-signature") ?? "";
   const requestId = req.headers.get("x-request-id") ?? "";
