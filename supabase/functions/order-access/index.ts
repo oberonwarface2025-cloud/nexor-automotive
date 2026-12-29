@@ -183,9 +183,12 @@ Deno.serve(async (req) => {
     let paymentLiveMode: boolean | null = null;
     let paymentStatusDetail: string | null = null;
 
-    // Only pending orders are reconciled automatically. Approved orders remain approved;
-    // refunds and chargebacks are handled by the signed Mercado Pago webhook.
-    if (order.status === "pending") {
+    // Reconcile every order that is not already refunded/charged back.
+    // This also repairs stale local states (for example, a previous webhook failure
+    // left the order rejected/cancelled while the official payment is now approved).
+    // The Mercado Pago API response, verified against order reference, amount and
+    // currency below, is the source of truth for the payment state.
+    if (!["refunded", "chargeback"].includes(String(order.status))) {
       let lookup: Awaited<ReturnType<typeof findMercadoPagoPayment>>;
       try {
         lookup = await findMercadoPagoPayment(mpToken, {
@@ -265,16 +268,22 @@ Deno.serve(async (req) => {
           const nextStatus = statusMap[paymentStatus] ?? "pending";
           const paymentId = String(payment.id ?? order.mp_payment_id ?? "");
 
-          // Store the verified payment ID even when its current status is still pending.
+          // Persist the verified payment ID and mirror the API state. Never regress
+          // an approved order because of a delayed pending/rejected notification.
+          // Refunds and chargebacks are the only states allowed to revoke approval.
           const patch: Record<string, unknown> = {
             mp_payment_id: paymentId || null,
             status_detail: paymentStatusDetail,
           };
+          const currentStatus = String(order.status);
+          const isRevocation = nextStatus === "refunded" || nextStatus === "chargeback";
+          const alreadyApproved = currentStatus === "approved";
 
-          if (nextStatus !== "pending") {
+          if (!alreadyApproved || isRevocation) {
             patch.status = nextStatus;
           }
           if (nextStatus === "approved") {
+            patch.status = "approved";
             patch.paid_at = payment.date_approved ?? new Date().toISOString();
           }
 
@@ -284,7 +293,9 @@ Deno.serve(async (req) => {
             .eq("id", order.id);
 
           if (updateError) throw updateError;
-          order.status = nextStatus === "pending" ? order.status : nextStatus;
+          if (!alreadyApproved || isRevocation) {
+            order.status = nextStatus;
+          }
           order.status_detail = paymentStatusDetail;
           order.mp_payment_id = paymentId || null;
 
@@ -308,8 +319,10 @@ Deno.serve(async (req) => {
           }, { onConflict: "event_key", ignoreDuplicates: true });
 
           if (eventError) {
-            console.error("order-access: não foi possível registrar evento de reconciliação", {
+            // Audit history must never prevent a verified payment status update.
+            console.error("order-access: status sincronizado, mas houve falha na trilha de auditoria", {
               order_id: order.id,
+              payment_id: paymentId,
               message: eventError.message,
             });
           }
