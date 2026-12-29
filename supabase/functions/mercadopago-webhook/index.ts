@@ -86,15 +86,27 @@ Deno.serve(async (req) => {
     const url = new URL(req.url);
     const body = await req.json().catch(() => ({}));
     const notificationType = String(body?.type ?? body?.topic ?? url.searchParams.get("type") ?? url.searchParams.get("topic") ?? "");
+    const action = String(body?.action ?? "");
+    const queryPaymentId = String(url.searchParams.get("data.id") ?? "").trim();
+    const bodyPaymentId = String(body?.data?.id ?? body?.id ?? "").trim();
     const paymentId = getNotificationPaymentId(body, url);
 
-    // Ignora notificações que não são de pagamentos; o Mercado Pago recebe confirmação HTTP.
-    if (notificationType && notificationType !== "payment") {
+    // Mercado Pago reports type="payment" and action="payment.updated"/"payment.created".
+    const isPaymentNotification =
+      notificationType === "payment" ||
+      notificationType.startsWith("payment.") ||
+      action.startsWith("payment.");
+    if (notificationType && !isPaymentNotification) {
       return reply({ received: true, ignored: true });
     }
     if (!paymentId) return reply({ received: true, ignored: true });
+    if (queryPaymentId && bodyPaymentId && queryPaymentId !== bodyPaymentId) {
+      console.error("mp-webhook: ID divergente entre URL e corpo.", { query_payment_id: queryPaymentId, body_payment_id: bodyPaymentId });
+      return reply({ error: "Identificador da notificação divergente." }, 400);
+    }
 
-    if (!await signatureOK(req, paymentId)) {
+    const signaturePaymentId = queryPaymentId || paymentId;
+    if (!await signatureOK(req, signaturePaymentId)) {
       console.error("mp-webhook: assinatura inválida.", { payment_id: paymentId });
       return reply({ error: "Assinatura inválida." }, 401);
     }
