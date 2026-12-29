@@ -36,7 +36,7 @@ async function paymentAdminRequest(method: "GET" | "POST", priceCents?: number) 
     ...(method === "POST" ? { body: JSON.stringify({ price_cents: priceCents }) } : {}),
   });
   const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result.error || "Não foi possível sincronizar o preço com o checkout.");
+  if (!response.ok) throw new Error([result.error || "Não foi possível sincronizar o preço com o checkout.", result.detail].filter(Boolean).join(" "));
   return result as { price_cents: number; active: boolean };
 }
 const menu = [
