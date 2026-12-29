@@ -12,8 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ComprarRouteImport } from './routes/comprar'
 import { Route as TesteGratisRouteImport } from './routes/teste-gratis'
-import { Route as AdminIndexRouteImport } from './routes/admin/index'
-import { Route as AdminLoginRouteImport } from './routes/admin/login'
+import { Route as NexorCentralIndexRouteImport } from './routes/nexor-central/index'
+import { Route as NexorCentralLoginRouteImport } from './routes/nexor-central/acesso'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -30,14 +30,14 @@ const TesteGratisRoute = TesteGratisRouteImport.update({
   path: '/teste-gratis',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminIndexRoute = AdminIndexRouteImport.update({
-  id: '/admin/',
-  path: '/admin/',
+const NexorCentralIndexRoute = NexorCentralIndexRouteImport.update({
+  id: '/nexor-central/',
+  path: '/nexor-central/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminLoginRoute = AdminLoginRouteImport.update({
-  id: '/admin/login',
-  path: '/admin/login',
+const NexorCentralLoginRoute = NexorCentralLoginRouteImport.update({
+  id: '/nexor-central/acesso',
+  path: '/nexor-central/acesso',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -45,38 +45,38 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/comprar': typeof ComprarRoute
   '/teste-gratis': typeof TesteGratisRoute
-  '/admin/login': typeof AdminLoginRoute
-  '/admin/': typeof AdminIndexRoute
+  '/nexor-central/acesso': typeof NexorCentralLoginRoute
+  '/nexor-central/': typeof NexorCentralIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/comprar': typeof ComprarRoute
   '/teste-gratis': typeof TesteGratisRoute
-  '/admin/login': typeof AdminLoginRoute
-  '/admin': typeof AdminIndexRoute
+  '/nexor-central/acesso': typeof NexorCentralLoginRoute
+  '/nexor-central': typeof NexorCentralIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/comprar': typeof ComprarRoute
   '/teste-gratis': typeof TesteGratisRoute
-  '/admin/login': typeof AdminLoginRoute
-  '/admin/': typeof AdminIndexRoute
+  '/nexor-central/acesso': typeof NexorCentralLoginRoute
+  '/nexor-central/': typeof NexorCentralIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/comprar' | '/teste-gratis' | '/admin/login' | '/admin/'
+  fullPaths: '/' | '/comprar' | '/teste-gratis' | '/nexor-central/acesso' | '/nexor-central/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/comprar' | '/teste-gratis' | '/admin/login' | '/admin'
-  id: '__root__' | '/' | '/comprar' | '/teste-gratis' | '/admin/login' | '/admin/'
+  to: '/' | '/comprar' | '/teste-gratis' | '/nexor-central/acesso' | '/nexor-central'
+  id: '__root__' | '/' | '/comprar' | '/teste-gratis' | '/nexor-central/acesso' | '/nexor-central/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ComprarRoute: typeof ComprarRoute
   TesteGratisRoute: typeof TesteGratisRoute
-  AdminLoginRoute: typeof AdminLoginRoute
-  AdminIndexRoute: typeof AdminIndexRoute
+  NexorCentralLoginRoute: typeof NexorCentralLoginRoute
+  NexorCentralIndexRoute: typeof NexorCentralIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -102,18 +102,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TesteGratisRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/': {
-      id: '/admin/'
-      path: '/admin'
-      fullPath: '/admin/'
-      preLoaderRoute: typeof AdminIndexRouteImport
+    '/nexor-central/': {
+      id: '/nexor-central/'
+      path: '/nexor-central'
+      fullPath: '/nexor-central/'
+      preLoaderRoute: typeof NexorCentralIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/login': {
-      id: '/admin/login'
-      path: '/admin/login'
-      fullPath: '/admin/login'
-      preLoaderRoute: typeof AdminLoginRouteImport
+    '/nexor-central/acesso': {
+      id: '/nexor-central/acesso'
+      path: '/nexor-central/acesso'
+      fullPath: '/nexor-central/acesso'
+      preLoaderRoute: typeof NexorCentralLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -123,8 +123,8 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ComprarRoute: ComprarRoute,
   TesteGratisRoute: TesteGratisRoute,
-  AdminLoginRoute: AdminLoginRoute,
-  AdminIndexRoute: AdminIndexRoute,
+  NexorCentralLoginRoute: NexorCentralLoginRoute,
+  NexorCentralIndexRoute: NexorCentralIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
