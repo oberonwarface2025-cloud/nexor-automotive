@@ -122,7 +122,10 @@ function MinhaNexor() {
         const { data, error: authError } = await supabase.auth.signUp({
           email: normalizedEmail,
           password,
-          options: { data: { full_name: name.trim() } },
+          options: {
+            data: { full_name: name.trim() },
+            emailRedirectTo: window.location.origin + "/minha-nexor",
+          },
         });
         if (authError) throw authError;
 
