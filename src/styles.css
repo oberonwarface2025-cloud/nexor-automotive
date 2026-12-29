@@ -414,3 +414,99 @@ body {
     radial-gradient(ellipse at 85% 50%, color-mix(in oklch, var(--mint) 14%, transparent), transparent 50%),
     linear-gradient(125deg, oklch(0.31 0.025 160), oklch(0.275 0.012 255));
 }
+
+
+/* Nexor landing redesign — editorial layout and one-hour trial */
+.hero {
+  text-align: left;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding: clamp(76px, 10vw, 132px) 34px clamp(64px, 8vw, 100px);
+}
+.hero h1 { max-width: 900px; font-size: clamp(54px, 7.4vw, 96px); }
+.hero > p { margin-left: 0; max-width: 540px; }
+.hero-actions { justify-content: flex-start; }
+.hero-note { justify-content: flex-start; }
+.hero::before { left: 72%; top: 0; width: 650px; height: 460px; opacity: .8; }
+.product-section { max-width: 1160px; }
+.product-canvas { padding: 34px 42px 28px; }
+.principles { max-width: 900px; margin: 0 auto; }
+.features { padding-top: 25px; }
+.feature-card { min-height: 270px; }
+.trial-section {
+  display: grid;
+  grid-template-columns: 1.05fr .95fr;
+  gap: clamp(28px, 6vw, 78px);
+  align-items: center;
+  margin-top: 28px;
+  margin-bottom: 35px;
+  padding: clamp(30px, 5vw, 62px);
+  border: 1px solid color-mix(in oklch, var(--mint) 25%, var(--border));
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse at 85% 30%, color-mix(in oklch, var(--mint) 13%, transparent), transparent 48%),
+    linear-gradient(135deg, oklch(0.31 0.025 160), oklch(0.255 0.012 255) 68%);
+  box-shadow: 0 24px 70px color-mix(in oklch, black 16%, transparent);
+  scroll-margin-top: 28px;
+}
+.trial-copy h2 {
+  margin: 17px 0 14px;
+  font-size: clamp(38px, 5vw, 58px);
+  line-height: 1.06;
+  letter-spacing: -.06em;
+  font-weight: 520;
+}
+.trial-copy h2 span { color: color-mix(in oklch, var(--mint) 75%, var(--foreground)); }
+.trial-copy > p { max-width: 430px; color: var(--muted-foreground); font-size: 13px; line-height: 1.8; }
+.trial-copy ul { display: grid; gap: 12px; padding: 0; margin: 25px 0 28px; list-style: none; }
+.trial-copy li { display: flex; gap: 10px; align-items: center; color: var(--foreground); font-size: 12px; }
+.trial-copy li svg { color: var(--mint); flex: 0 0 auto; }
+.trial-copy .button { min-width: 220px; }
+.trial-visual {
+  min-height: 310px;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid color-mix(in oklch, var(--foreground) 12%, transparent);
+  border-radius: 16px;
+  background: linear-gradient(145deg, color-mix(in oklch, var(--card) 92%, transparent), color-mix(in oklch, var(--background) 88%, transparent));
+}
+.trial-visual::before, .trial-visual::after {
+  content: "";
+  position: absolute;
+  width: 330px; height: 330px;
+  border: 1px solid color-mix(in oklch, var(--mint) 18%, transparent);
+  border-radius: 50%;
+}
+.trial-visual::after { width: 245px; height: 245px; }
+.trial-clock {
+  z-index: 1;
+  width: 172px; height: 172px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border: 1px solid color-mix(in oklch, var(--mint) 48%, transparent);
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in oklch, var(--mint) 15%, var(--card)), var(--card) 70%);
+  box-shadow: 0 0 55px color-mix(in oklch, var(--mint) 12%, transparent);
+}
+.trial-clock > span { font-size: 70px; font-weight: 520; letter-spacing: -.09em; line-height: 1; color: var(--foreground); }
+.trial-clock small { margin-top: 8px; font-size: 8px; letter-spacing: 2px; color: var(--mint); }
+.trial-lines { position: absolute; left: 0; right: 0; bottom: 58px; display: flex; justify-content: center; gap: 7px; opacity: .5; }
+.trial-lines span { width: 24px; height: 2px; border-radius: 2px; background: var(--mint); }
+.trial-foot { z-index: 1; position: absolute; bottom: 18px; display: flex; align-items: center; gap: 8px; color: var(--muted-foreground); font-size: 10px; }
+.trial-foot svg { color: var(--mint); }
+@media (max-width: 760px) {
+  .hero { text-align: center; padding: 58px 22px 42px; }
+  .hero h1 { font-size: clamp(44px, 12vw, 62px); }
+  .hero > p { margin-inline: auto; }
+  .hero-actions, .hero-note { justify-content: center; }
+  .hero::before { left: 50%; width: 100%; }
+  .trial-section { grid-template-columns: 1fr; gap: 28px; padding: 28px 22px; margin-top: 10px; }
+  .trial-copy h2 { font-size: 42px; }
+  .trial-copy .button { width: 100%; }
+  .trial-visual { min-height: 250px; }
+  .trial-clock { width: 145px; height: 145px; }
+  .trial-clock > span { font-size: 60px; }
+}
