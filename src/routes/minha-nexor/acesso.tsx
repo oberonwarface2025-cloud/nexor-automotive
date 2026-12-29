@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, LockKeyhole, ShieldCheck, LoaderCircle, UserRound, Mail } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -22,16 +22,6 @@ function AccountAccess() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-
-  // A página de entrada deve sempre começar no formulário, sem reaproveitar
-  // uma sessão anterior que possa levar o visitante direto à área do cliente.
-  useEffect(() => {
-    let active = true;
-    void supabase.auth.signOut({ scope: "local" }).then(({ error: signOutError }) => {
-      if (active && signOutError) setError("Não foi possível preparar o login. Atualize a página e tente novamente.");
-    });
-    return () => { active = false; };
-  }, []);
 
   function changeMode(nextMode: "login" | "register" | "reset") {
     setMode(nextMode);
