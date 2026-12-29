@@ -64,7 +64,20 @@ function PurchasePage() {
     setBusy(true); setError(""); setCheckout(null); setOrderStatus(null);
     try {
       const { data, error: invokeError } = await supabase.functions.invoke("create-checkout", { body: { email, method } });
-      if (invokeError) throw invokeError;
+      if (invokeError) {
+        // Supabase wraps non-2xx Edge Function responses in FunctionsHttpError.
+        // Read the JSON body so the buyer sees the actual server-side reason.
+        const context = (invokeError as { context?: Response }).context;
+        if (context && typeof context.json === "function") {
+          try {
+            const details = await context.clone().json() as { error?: string; message?: string };
+            throw new Error(details.error || details.message || invokeError.message);
+          } catch (cause) {
+            if (cause instanceof Error && cause.message !== invokeError.message) throw cause;
+          }
+        }
+        throw invokeError;
+      }
       if (data?.error) throw new Error(data.error);
       const result = data as Checkout;
       setOrderId(result.order_id); setAccessToken(result.access_token);
