@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowUpRight, ArrowRight, Bluetooth, Check, ChevronRight, CloudSun, Grid2X2, LayoutDashboard, Menu, Music2, Navigation, Pause, Play, Radio, Settings2, ShieldCheck, SkipBack, SkipForward, Smartphone, Sparkles, Volume2, Wifi, X, Zap } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
@@ -55,6 +55,17 @@ function LauncherPreview({ theme }: { theme: string }) {
 }
 
 function Index() {
+  useEffect(() => {
+    // A home page must always open at the top, not at a previously restored section.
+    if (window.location.hash) {
+      window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    const frame = window.requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
   const [infoOpen, setInfoOpen] = useState(false);
   const [theme, setTheme] = useState("mint");
   const [menuOpen, setMenuOpen] = useState(false);
