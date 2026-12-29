@@ -1,10 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, CreditCard, Download, LockKeyhole, ShieldCheck, Smartphone, Zap } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, Copy, CreditCard, Download, LockKeyhole, ShieldCheck, Smartphone, Zap } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 
 type PublicProduct = Pick<Tables<"products">, "name" | "description" | "price_cents" | "currency" | "active">;
+type Checkout = { method: "pix"; order_id: string; access_token: string; qr_code: string | null; qr_code_base64: string | null } | { method: "card"; checkout_url: string; order_id: string; access_token: string };
+type OrderAccess = { status: string; approved: boolean; download_url?: string | null; error?: string };
 
 export const Route = createFileRoute("/comprar")({
   head: () => ({ meta: [
@@ -18,22 +20,73 @@ function PurchasePage() {
   const [email, setEmail] = useState("");
   const [product, setProduct] = useState<PublicProduct | null>(null);
   const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [checkout, setCheckout] = useState<Checkout | null>(null);
+  const [orderId, setOrderId] = useState("");
+  const [accessToken, setAccessToken] = useState("");
+  const [orderStatus, setOrderStatus] = useState<OrderAccess | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const checkOrder = useCallback(async (id: string, token: string) => {
+    const { data, error: invokeError } = await supabase.functions.invoke("order-access", { body: { order_id: id, access_token: token } });
+    if (invokeError) throw invokeError;
+    if (data?.error) throw new Error(data.error);
+    setOrderStatus(data as OrderAccess);
+  }, []);
 
   useEffect(() => {
     let active = true;
     supabase.from("products").select("name,description,price_cents,currency,active").eq("slug", "nexor-launcher").eq("active", true).maybeSingle()
-      .then(({ data }) => {
-        if (active) setProduct(data);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+      .then(({ data }) => { if (active) setProduct(data); })
+      .finally(() => { if (active) setLoading(false); });
+    const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    const id = params.get("order_id") ?? "";
+    const token = params.get("access_token") ?? "";
+    if (id && token) {
+      setOrderId(id); setAccessToken(token);
+      void checkOrder(id, token).catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : "Não foi possível consultar o pedido."); });
+    }
     return () => { active = false; };
-  }, []);
+  }, [checkOrder]);
+
+  useEffect(() => {
+    if (!orderId || !accessToken || orderStatus?.approved) return;
+    const timer = window.setInterval(() => { void checkOrder(orderId, accessToken).catch(() => undefined); }, 5000);
+    return () => window.clearInterval(timer);
+  }, [orderId, accessToken, orderStatus?.approved, checkOrder]);
 
   const priceLabel = product?.price_cents != null
     ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: product.currency || "BRL" }).format(product.price_cents / 100)
     : "A definir";
+
+  async function startCheckout(method: "pix" | "card") {
+    setBusy(true); setError(""); setCheckout(null); setOrderStatus(null);
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("create-checkout", { body: { email, method } });
+      if (invokeError) throw invokeError;
+      if (data?.error) throw new Error(data.error);
+      const result = data as Checkout;
+      setOrderId(result.order_id); setAccessToken(result.access_token);
+      window.history.replaceState(null, "", `/comprar#order_id=${encodeURIComponent(result.order_id)}&access_token=${encodeURIComponent(result.access_token)}`);
+      if (result.method === "card") {
+        if (!result.checkout_url) throw new Error("O Mercado Pago não retornou o endereço do checkout.");
+        window.location.assign(result.checkout_url);
+      } else {
+        setCheckout(result);
+        void checkOrder(result.order_id, result.access_token).catch(() => undefined);
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Não foi possível iniciar o pagamento.");
+    } finally { setBusy(false); }
+  }
+
+  async function copyPix() {
+    if (!checkout || checkout.method !== "pix" || !checkout.qr_code) return;
+    await navigator.clipboard.writeText(checkout.qr_code);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2500);
+  }
 
   return (
     <main className="min-h-screen bg-[#0b0c0e] px-5 py-7 text-[#f2f2f0] sm:px-8">
@@ -48,7 +101,7 @@ function PurchasePage() {
             <h1 className="mt-7 text-4xl font-medium leading-[1.08] tracking-[-.055em] sm:text-6xl">Sua central.<br /><span className="text-white/40">Do seu jeito.</span></h1>
             <p className="mt-6 max-w-lg text-sm leading-7 text-white/55">{product?.description || "Uma experiência minimalista para centrais automotivas Android. Mais organização, acesso rápido aos aplicativos e personalização para deixar sua central com a sua identidade."}</p>
             <div className="mt-10 space-y-5">
-              {[{ icon: Smartphone, title: "Feito para centrais Android", text: "Interface horizontal pensada para telas automotivas." }, { icon: Zap, title: "Acesso rápido", text: "Seus atalhos e recursos organizados em uma tela inicial." }, { icon: CheckCircle2, title: "Personalização", text: "Ajuste a aparência para combinar com seu veículo." }, { icon: Download, title: "Entrega digital", text: "Download do instalador após a confirmação do pagamento." }].map(({ icon: Icon, title, text }) => <div key={title} className="flex gap-4"><div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] text-white/70"><Icon size={17} /></div><div><h2 className="text-sm font-medium">{title}</h2><p className="mt-1 text-xs leading-5 text-white/40">{text}</p></div></div>)}
+              {[{ icon: Smartphone, title: "Feito para centrais Android", text: "Interface horizontal pensada para telas automotivas." }, { icon: Zap, title: "Acesso rápido", text: "Seus atalhos e recursos organizados em uma tela inicial." }, { icon: CheckCircle2, title: "Personalização", text: "Ajuste a aparência para combinar com seu veículo." }, { icon: Download, title: "Entrega digital", text: "Download liberado após a confirmação do pagamento." }].map(({ icon: Icon, title, text }) => <div key={title} className="flex gap-4"><div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] text-white/70"><Icon size={17} /></div><div><h2 className="text-sm font-medium">{title}</h2><p className="mt-1 text-xs leading-5 text-white/40">{text}</p></div></div>)}
             </div>
             <p className="mt-10 text-[11px] leading-5 text-white/30">A compatibilidade depende da versão do Android e das características da central multimídia. Verifique os requisitos antes de instalar.</p>
           </section>
@@ -58,11 +111,25 @@ function PurchasePage() {
             <p className="mt-1 text-xs text-white/40">Licença digital · Pagamento único</p>
             <div className="my-7 border-t border-white/10" />
             <div className="flex items-end justify-between"><span className="text-xs text-white/45">Valor do produto</span><span className="text-lg font-medium text-white">{loading ? "Carregando..." : priceLabel}</span></div>
-            <label className="mt-7 block text-xs text-white/55">E-mail para receber o acesso<input value={email} onChange={(event) => setEmail(event.target.value)} type="email" autoComplete="email" placeholder="voce@email.com" className="mt-2 w-full rounded-lg border border-white/10 bg-black/20 px-4 py-3 text-sm text-white outline-none placeholder:text-white/25 focus:border-white/35" /></label>
-            <button type="button" disabled={!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !product} className="mt-5 flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-lg bg-white/15 px-5 py-3.5 text-sm font-medium text-white/40" title="O checkout será ativado após configurar o Mercado Pago">Continuar para pagamento <ArrowRight size={16} /></button>
-            <div className="mt-5 flex gap-3 rounded-lg border border-amber-300/15 bg-amber-300/[0.05] p-4"><LockKeyhole size={17} className="mt-0.5 shrink-0 text-amber-100/70" /><p className="text-[11px] leading-5 text-amber-100/65"><strong className="font-medium text-amber-100/85">Checkout em configuração.</strong> O preço é carregado do Supabase. A cobrança será habilitada após configurar o Mercado Pago e a confirmação segura no servidor.</p></div>
-            <div className="mt-6 flex items-center justify-center gap-2 text-[10px] text-white/30"><ShieldCheck size={14} /> Pagamento validado e download protegido</div>
-            <div className="mt-7 border-t border-white/[0.07] pt-5 text-[10px] leading-5 text-white/30"><p className="flex items-center gap-2"><Check size={12} /> Confirmação de pagamento antes da liberação</p><p className="mt-1 flex items-center gap-2"><Check size={12} /> Link de download individual e temporário</p></div>
+            <label className="mt-7 block text-xs text-white/55">E-mail para identificar seu pedido<input value={email} onChange={(event) => setEmail(event.target.value)} type="email" autoComplete="email" placeholder="voce@email.com" className="mt-2 w-full rounded-lg border border-white/10 bg-black/20 px-4 py-3 text-sm text-white outline-none placeholder:text-white/25 focus:border-white/35" /></label>
+            <div className="mt-5 grid grid-cols-2 gap-3">
+              <button type="button" disabled={busy || !product || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)} onClick={() => void startCheckout("pix")} className="flex items-center justify-center gap-2 rounded-lg bg-white px-4 py-3.5 text-sm font-semibold text-black transition hover:bg-white/85 disabled:cursor-not-allowed disabled:opacity-40">Pix</button>
+              <button type="button" disabled={busy || !product || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)} onClick={() => void startCheckout("card")} className="flex items-center justify-center gap-2 rounded-lg border border-white/15 px-4 py-3.5 text-sm font-medium text-white transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-40"><CreditCard size={16} /> Crédito</button>
+            </div>
+            {busy && <p className="mt-4 text-center text-xs text-white/45">Preparando pagamento seguro...</p>}
+            {error && <div role="alert" className="mt-4 rounded-lg border border-red-400/20 bg-red-400/[0.06] p-3 text-xs leading-5 text-red-100">{error}</div>}
+            {checkout?.method === "pix" && <div className="mt-5 rounded-xl border border-white/10 bg-black/20 p-4">
+              <h3 className="text-sm font-medium">Pague com Pix</h3>
+              {checkout.qr_code_base64 && <img src={`data:image/png;base64,${checkout.qr_code_base64}`} alt="QR Code Pix" className="mx-auto my-4 h-48 w-48 rounded-lg bg-white p-2" />}
+              <p className="text-center text-xs text-white/45">Abra o aplicativo do seu banco e escaneie o QR Code.</p>
+              {checkout.qr_code && <button onClick={() => void copyPix()} className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg border border-white/15 px-3 py-3 text-xs text-white hover:bg-white/5"><Copy size={14} /> {copied ? "Código copiado!" : "Copiar código Pix"}</button>}
+              <p className="mt-4 text-center text-[11px] text-white/40">Aguardando confirmação do pagamento...</p>
+            </div>}
+            {orderStatus && <div role="status" className="mt-4 rounded-lg border border-white/10 bg-black/20 p-4 text-xs">
+              {orderStatus.approved ? <><p className="flex items-center gap-2 text-emerald-200"><CheckCircle2 size={16} /> Pagamento aprovado!</p>{orderStatus.download_url ? <a href={orderStatus.download_url} className="mt-4 flex items-center justify-center gap-2 rounded-lg bg-white px-4 py-3 font-semibold text-black"><Download size={15} /> Baixar Nexor Launcher</a> : <p className="mt-2 text-white/50">Seu pagamento foi confirmado. O APK ainda não está publicado no painel administrativo.</p>}</> : <p className="text-white/55">Status do pedido: {orderStatus.status}. A página verifica a confirmação automaticamente.</p>}
+            </div>}
+            <div className="mt-5 flex items-center justify-center gap-2 text-[10px] text-white/30"><ShieldCheck size={14} /> Pagamento processado pelo Mercado Pago</div>
+            <div className="mt-6 border-t border-white/[0.07] pt-5 text-[10px] leading-5 text-white/30"><p className="flex items-center gap-2"><Check size={12} /> Liberação somente após confirmação do pagamento</p><p className="mt-1 flex items-center gap-2"><Check size={12} /> Link individual de download com validade de 15 minutos</p></div>
           </aside>
         </div>
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] py-6 text-[10px] text-white/25"><Link to="/" className="inline-flex items-center gap-2 hover:text-white/60"><ArrowLeft size={13} /> Voltar ao site</Link><span>© {new Date().getFullYear()} Nexor Launcher</span><span>Produto digital para centrais Android</span></footer>
