@@ -1,0 +1,90 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsFor = (req: Request) => {
+  const origin = req.headers.get("origin") ?? "";
+  const allowed = new Set(["https://nexorlauncher.lovable.app", Deno.env.get("APP_URL") ?? ""]);
+  const allowOrigin = allowed.has(origin) ? origin : (Deno.env.get("APP_URL") ?? "https://nexorlauncher.lovable.app");
+  return {
+    "Access-Control-Allow-Origin": allowOrigin,
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Vary": "Origin",
+  };
+};
+
+const reply = (req: Request, data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { ...corsFor(req), "Content-Type": "application/json" },
+  });
+
+async function isAuthorizedAdmin(req: Request): Promise<boolean> {
+  const authorization = req.headers.get("authorization") ?? "";
+  const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+  const lovableUrl = Deno.env.get("LOVABLE_SUPABASE_URL");
+  const lovableKey = Deno.env.get("LOVABLE_SUPABASE_PUBLISHABLE_KEY");
+  if (!token || !lovableUrl || !lovableKey) return false;
+
+  const userResponse = await fetch(`${lovableUrl}/auth/v1/user`, {
+    headers: { apikey: lovableKey, Authorization: `Bearer ${token}` },
+  });
+  if (!userResponse.ok) return false;
+  const user = await userResponse.json();
+  if (!user?.id || String(user.email ?? "").toLowerCase() !== "weltomtavares01@gmail.com") return false;
+
+  const roleUrl = new URL(`${lovableUrl}/rest/v1/user_roles`);
+  roleUrl.searchParams.set("select", "user_id");
+  roleUrl.searchParams.set("user_id", `eq.${user.id}`);
+  roleUrl.searchParams.set("role", "eq.admin");
+  roleUrl.searchParams.set("limit", "1");
+  const roleResponse = await fetch(roleUrl, {
+    headers: { apikey: lovableKey, Authorization: `Bearer ${token}` },
+  });
+  if (!roleResponse.ok) return false;
+  const roles = await roleResponse.json();
+  return Array.isArray(roles) && roles.length === 1;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsFor(req) });
+  if (!["GET", "POST"].includes(req.method)) return reply(req, { error: "Método não permitido." }, 405);
+
+  try {
+    if (!await isAuthorizedAdmin(req)) return reply(req, { error: "Acesso administrativo não autorizado." }, 401);
+
+    const url = Deno.env.get("SUPABASE_URL");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!url || !serviceKey) return reply(req, { error: "Banco de pagamentos não configurado no servidor." }, 503);
+
+    const db = createClient(url, serviceKey, { auth: { persistSession: false } });
+
+    if (req.method === "GET") {
+      const { data, error } = await db.from("products")
+        .select("price_cents,active")
+        .eq("slug", "nexor-launcher")
+        .single();
+      if (error || !data) return reply(req, { error: "Produto Nexor não encontrado no banco de pagamentos." }, 404);
+      return reply(req, data);
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const priceCents = Number(body.price_cents);
+    if (!Number.isSafeInteger(priceCents) || priceCents < 1 || priceCents > 99999900) {
+      return reply(req, { error: "Informe um preço válido em centavos." }, 400);
+    }
+
+    const { data, error } = await db.from("products")
+      .update({ price_cents: priceCents })
+      .eq("slug", "nexor-launcher")
+      .select("price_cents,active")
+      .single();
+    if (error || !data) {
+      console.error("update-product-price", error);
+      return reply(req, { error: "Não foi possível atualizar o preço do produto." }, 500);
+    }
+    return reply(req, data);
+  } catch (error) {
+    console.error("update-product-price", error);
+    return reply(req, { error: "Erro interno ao atualizar o preço." }, 500);
+  }
+});
