@@ -69,18 +69,25 @@ function AdminDashboard() {
   const [error, setError] = useState("");
 
   const loadData = useCallback(async () => {
-    const [productResult, versionsResult, ordersResult, summaryResult] = await Promise.all([
+    const [productResult, versionsResult, ordersResult, summaryResult, paymentProduct] = await Promise.all([
       supabase.from("products").select("*").eq("id", PRODUCT_ID).single(),
       supabase.from("product_versions").select("*").eq("product_id", PRODUCT_ID).order("created_at", { ascending: false }),
       supabase.from("orders").select("id,product_name_snapshot,amount_cents,status,created_at,customer_id").order("created_at", { ascending: false }).limit(20),
       supabase.rpc("get_admin_dashboard"),
+      paymentAdminRequest("GET"),
     ]);
     if (productResult.error) throw productResult.error;
     if (versionsResult.error) throw versionsResult.error;
     if (ordersResult.error) throw ordersResult.error;
     if (summaryResult.error) throw summaryResult.error;
-    setProduct(productResult.data);
-    setPrice(productResult.data.price_cents == null ? "" : (productResult.data.price_cents / 100).toFixed(2).replace(".", ","));
+    // O checkout usa o banco de pagamentos; o painel deve mostrar exatamente o mesmo preço.
+    const synchronizedProduct = {
+      ...productResult.data,
+      price_cents: paymentProduct.price_cents,
+      active: paymentProduct.active,
+    };
+    setProduct(synchronizedProduct);
+    setPrice(paymentProduct.price_cents == null ? "" : (paymentProduct.price_cents / 100).toFixed(2).replace(".", ","));
     setVersions(versionsResult.data ?? []);
     setOrders(ordersResult.data ?? []);
     setSummary(summaryResult.data as unknown as Summary);
