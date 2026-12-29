@@ -151,7 +151,13 @@ Deno.serve(async (req) => {
       throw new Error("Configuração do banco indisponível.");
     }
     if (!mpToken) {
-      throw new Error("Integração do Mercado Pago indisponível.");
+      console.error("order-access: MERCADOPAGO_ACCESS_TOKEN não configurado.");
+      return reply(req, {
+        status: "pending",
+        approved: false,
+        payment_message: "A confirmação automática está temporariamente indisponível. O sistema continuará tentando.",
+        retrying: true,
+      });
     }
 
     const db = createClient(supabaseUrl, serviceKey, {
@@ -176,10 +182,25 @@ Deno.serve(async (req) => {
     // Only pending orders are reconciled automatically. Approved orders remain approved;
     // refunds and chargebacks are handled by the signed Mercado Pago webhook.
     if (order.status === "pending") {
-      const lookup = await findMercadoPagoPayment(mpToken, {
-        id: String(order.id),
-        mp_payment_id: order.mp_payment_id ? String(order.mp_payment_id) : null,
-      });
+      let lookup: Awaited<ReturnType<typeof findMercadoPagoPayment>>;
+      try {
+        lookup = await findMercadoPagoPayment(mpToken, {
+          id: String(order.id),
+          mp_payment_id: order.mp_payment_id ? String(order.mp_payment_id) : null,
+        });
+      } catch (lookupError) {
+        console.warn("order-access: falha temporária ao consultar o Mercado Pago; nova tentativa automática", {
+          order_id: order.id,
+          message: lookupError instanceof Error ? lookupError.message : "unknown",
+        });
+        return reply(req, {
+          status: order.status,
+          approved: false,
+          payment_message: "Estamos aguardando a confirmação do Mercado Pago. A consulta será repetida automaticamente.",
+          retrying: true,
+          checked_at: new Date().toISOString(),
+        });
+      }
 
       const payment = lookup.payment;
 
