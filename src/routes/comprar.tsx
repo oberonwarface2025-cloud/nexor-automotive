@@ -13,7 +13,7 @@ const paymentsSupabase = createClient(
 import type { Tables } from "@/integrations/supabase/types";
 
 type PublicProduct = Pick<Tables<"products">, "name" | "description" | "price_cents" | "currency" | "active">;
-type Checkout = { method: "pix"; order_id: string; access_token: string; qr_code: string | null; qr_code_base64: string | null } | { method: "card"; checkout_url: string; order_id: string; access_token: string };
+type Checkout = { method: "pix"; order_id: string; access_token: string; qr_code: string | null; qr_code_base64: string | null; qr_error?: boolean; status?: string } | { method: "card"; checkout_url: string; order_id: string; access_token: string };
 type OrderAccess = { status: string; approved: boolean; download_url?: string | null; error?: string };
 
 export const Route = createFileRoute("/comprar")({
@@ -54,9 +54,10 @@ function PurchasePage() {
         if (active) setError(cause instanceof Error ? cause.message : "Não foi possível carregar o preço.");
       })
       .finally(() => { if (active) setLoading(false); });
-    const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-    const id = params.get("order_id") ?? "";
-    const token = params.get("access_token") ?? "";
+    const queryParams = new URLSearchParams(window.location.search);
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    const id = queryParams.get("order_id") ?? hashParams.get("order_id") ?? "";
+    const token = queryParams.get("access_token") ?? hashParams.get("access_token") ?? "";
     if (id && token) {
       setOrderId(id); setAccessToken(token);
       void checkOrder(id, token).catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : "Não foi possível consultar o pedido."); });
@@ -65,10 +66,11 @@ function PurchasePage() {
   }, [checkOrder]);
 
   useEffect(() => {
-    if (!orderId || !accessToken || orderStatus?.approved) return;
+    const terminal = ["rejected", "cancelled", "refunded", "chargeback"];
+    if (!orderId || !accessToken || (orderStatus?.approved && orderStatus.download_url) || terminal.includes(orderStatus?.status ?? "")) return;
     const timer = window.setInterval(() => { void checkOrder(orderId, accessToken).catch(() => undefined); }, 5000);
     return () => window.clearInterval(timer);
-  }, [orderId, accessToken, orderStatus?.approved, checkOrder]);
+  }, [orderId, accessToken, orderStatus?.approved, orderStatus?.download_url, orderStatus?.status, checkOrder]);
 
   const priceLabel = product?.price_cents != null
     ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: product.currency || "BRL" }).format(product.price_cents / 100)
@@ -115,6 +117,32 @@ function PurchasePage() {
     window.setTimeout(() => setCopied(false), 2500);
   }
 
+  async function refreshPix() {
+    if (!checkout || checkout.method !== "pix" || !orderId || !accessToken) return;
+    setBusy(true);
+    setError("");
+    try {
+      const { data, error: invokeError } = await paymentsSupabase.functions.invoke("create-checkout", {
+        body: { action: "refresh_pix", order_id: orderId, access_token: accessToken },
+      });
+      if (invokeError) {
+        const context = (invokeError as { context?: Response }).context;
+        if (context && typeof context.json === "function") {
+          const details = await context.clone().json().catch(() => ({})) as { error?: string };
+          throw new Error(details.error || invokeError.message);
+        }
+        throw invokeError;
+      }
+      if (data?.error) throw new Error(data.error);
+      setCheckout(data as Checkout);
+      void checkOrder(orderId, accessToken).catch(() => undefined);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Não foi possível atualizar o QR Code.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <main className="min-h-screen bg-[#0b0c0e] px-5 py-7 text-[#f2f2f0] sm:px-8">
       <div className="mx-auto max-w-6xl">
@@ -148,8 +176,9 @@ function PurchasePage() {
             {checkout?.method === "pix" && <div className="mt-5 rounded-xl border border-white/10 bg-black/20 p-4">
               <h3 className="text-sm font-medium">Pague com Pix</h3>
               {checkout.qr_code_base64 && <img src={`data:image/png;base64,${checkout.qr_code_base64}`} alt="QR Code Pix" className="mx-auto my-4 h-48 w-48 rounded-lg bg-white p-2" />}
-              <p className="text-center text-xs text-white/45">Abra o aplicativo do seu banco e escaneie o QR Code.</p>
+              {checkout.qr_code || checkout.qr_code_base64 ? <p className="text-center text-xs text-white/45">Abra o aplicativo do seu banco e escaneie o QR Code.</p> : <div className="mt-4 rounded-lg border border-amber-300/20 bg-amber-300/[0.06] p-3 text-center text-xs leading-5 text-amber-100">O Mercado Pago ainda não disponibilizou a imagem do QR Code. Atualize os dados deste mesmo Pix; não é necessário gerar outra cobrança.</div>}
               {checkout.qr_code && <button onClick={() => void copyPix()} className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg border border-white/15 px-3 py-3 text-xs text-white hover:bg-white/5"><Copy size={14} /> {copied ? "Código copiado!" : "Copiar código Pix"}</button>}
+              {(!checkout.qr_code && !checkout.qr_code_base64) && <button type="button" disabled={busy} onClick={() => void refreshPix()} className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-white px-3 py-3 text-xs font-semibold text-black disabled:opacity-50">{busy ? "Atualizando..." : "Atualizar QR Code"}</button>}
               <p className="mt-4 text-center text-[11px] text-white/40">Aguardando confirmação do pagamento...</p>
             </div>}
             {orderStatus && <div role="status" className="mt-4 rounded-lg border border-white/10 bg-black/20 p-4 text-xs">
