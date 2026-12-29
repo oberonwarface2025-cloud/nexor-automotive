@@ -1,43 +1,65 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { LogOut, UserRound } from "lucide-react";
+import { LogOut, UserRound, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
-const ADMIN_EMAIL = "weltontavares01@gmail.com";
+const ADMIN_EMAIL = "weltomtavares01@gmail.com";
 
 export const Route = createFileRoute("/minha-nexor")({
   head: () => ({ meta: [{ title: "Minha Nexor | Nexor Launcher" }, { name: "robots", content: "noindex,nofollow" }] }),
   component: MinhaNexor,
 });
 
+function withTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error(label)), 12000);
+    promise.then(
+      (value) => { window.clearTimeout(timer); resolve(value); },
+      (error) => { window.clearTimeout(timer); reject(error); },
+    );
+  });
+}
+
 function MinhaNexor() {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  useEffect(() => {
-    let active = true;
-    async function load() {
-      const { data: { session } } = await supabase.auth.getSession();
+  async function loadAccount() {
+    setLoading(true);
+    setError("");
+    try {
+      const { data: { session }, error: sessionError } = await withTimeout(
+        supabase.auth.getSession(),
+        "A autenticação está demorando para responder. Verifique sua conexão e tente novamente.",
+      );
+      if (sessionError) throw sessionError;
       if (!session) {
         window.location.replace("/minha-nexor/acesso");
         return;
       }
-      const { data: role, error } = await supabase.from("user_roles").select("role")
-        .eq("user_id", session.user.id).eq("role", "admin").maybeSingle();
-      if (!active) return;
-      if (error) {
-        setLoading(false);
-        return;
-      }
+
+      const { data: role, error: roleError } = await withTimeout(
+        supabase.from("user_roles").select("role")
+          .eq("user_id", session.user.id).eq("role", "admin").maybeSingle(),
+        "Não foi possível validar o tipo da conta. Tente novamente.",
+      );
+      if (roleError) throw roleError;
+
       if (session.user.email?.toLowerCase() === ADMIN_EMAIL && role) {
         window.location.replace("/nexor-central");
         return;
       }
       setEmail(session.user.email ?? "");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Não foi possível carregar sua conta.");
+    } finally {
       setLoading(false);
     }
-    void load();
-    return () => { active = false; };
+  }
+
+  useEffect(() => {
+    void loadAccount();
   }, []);
 
   async function signOut() {
@@ -46,6 +68,16 @@ function MinhaNexor() {
   }
 
   if (loading) return <main className="flex min-h-screen items-center justify-center bg-[#0b0c0e] text-sm text-white/60">Carregando sua área Nexor...</main>;
+
+  if (error) return (
+    <main className="flex min-h-screen items-center justify-center bg-[#0b0c0e] px-5 text-white">
+      <div className="w-full max-w-md rounded-2xl border border-white/10 bg-white/[0.03] p-7 text-center">
+        <h1 className="text-xl font-medium">Não foi possível carregar sua área</h1>
+        <p role="alert" className="mt-3 text-sm leading-6 text-white/55">{error}</p>
+        <button onClick={() => void loadAccount()} className="mt-6 inline-flex items-center gap-2 rounded-lg bg-white px-5 py-3 text-sm font-semibold text-black"><RefreshCw size={15}/> Tentar novamente</button>
+      </div>
+    </main>
+  );
 
   return (
     <main className="min-h-screen bg-[#0b0c0e] px-5 py-10 text-[#f2f2f0]">
