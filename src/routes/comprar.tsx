@@ -1,7 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, Copy, CreditCard, Download, LockKeyhole, ShieldCheck, Smartphone, Zap } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { createClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+
+// Cliente separado: o banco do site continua no Lovable Cloud; somente as Edge Functions de pagamento usam este projeto Supabase.
+const paymentsSupabase = createClient(
+  "https://ycextgdtqwafdzmbthci.supabase.co",
+  "sb_publishable_PmGdj0BiekJg-yuPdsFC4Q_OFw9vbWE",
+  { auth: { persistSession: false, autoRefreshToken: false } },
+);
 import type { Tables } from "@/integrations/supabase/types";
 
 type PublicProduct = Pick<Tables<"products">, "name" | "description" | "price_cents" | "currency" | "active">;
@@ -29,7 +37,7 @@ function PurchasePage() {
   const [copied, setCopied] = useState(false);
 
   const checkOrder = useCallback(async (id: string, token: string) => {
-    const { data, error: invokeError } = await supabase.functions.invoke("order-access", { body: { order_id: id, access_token: token } });
+    const { data, error: invokeError } = await paymentsSupabase.functions.invoke("order-access", { body: { order_id: id, access_token: token } });
     if (invokeError) throw invokeError;
     if (data?.error) throw new Error(data.error);
     setOrderStatus(data as OrderAccess);
@@ -63,7 +71,7 @@ function PurchasePage() {
   async function startCheckout(method: "pix" | "card") {
     setBusy(true); setError(""); setCheckout(null); setOrderStatus(null);
     try {
-      const { data, error: invokeError } = await supabase.functions.invoke("create-checkout", { body: { email, method } });
+      const { data, error: invokeError } = await paymentsSupabase.functions.invoke("create-checkout", { body: { email, method } });
       if (invokeError) {
         // Supabase wraps non-2xx Edge Function responses in FunctionsHttpError.
         // Read the JSON body so the buyer sees the actual server-side reason.
