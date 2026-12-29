@@ -134,6 +134,7 @@ Deno.serve(async (req) => {
     return reply(req, { error: "Método não permitido." }, 405);
   }
 
+  let diagnosticStage = "request";
   try {
     const body = await req.json().catch(() => ({}));
     const orderId = String(body?.order_id ?? "").trim();
@@ -164,6 +165,7 @@ Deno.serve(async (req) => {
       auth: { persistSession: false },
     });
 
+    diagnosticStage = "load_order";
     const digest = await hash(accessToken);
     const { data: order, error: orderError } = await db
       .from("orders")
@@ -283,6 +285,17 @@ Deno.serve(async (req) => {
 
           if (updateError) throw updateError;
           order.status = nextStatus === "pending" ? order.status : nextStatus;
+          order.status_detail = paymentStatusDetail;
+          order.mp_payment_id = paymentId || null;
+
+          console.info("order-access: pagamento consultado", {
+            order_id: order.id,
+            payment_id: paymentId,
+            payment_status: paymentStatus,
+            payment_status_detail: paymentStatusDetail,
+            live_mode: paymentLiveMode,
+            amount_matches: paymentMatches,
+          });
 
           const eventStatus = paymentStatus;
           const { error: eventError } = await db.from("payment_events").upsert({
@@ -302,7 +315,9 @@ Deno.serve(async (req) => {
           }
 
           if (nextStatus === "pending") {
-            paymentMessage = "O Mercado Pago ainda informa que o pagamento está pendente.";
+            paymentMessage = paymentStatusDetail
+              ? "O Mercado Pago ainda informa o status " + paymentStatus + " (" + paymentStatusDetail + "). A consulta automática continuará."
+              : "O Mercado Pago ainda informa o status " + paymentStatus + ". A consulta automática continuará.";
           }
         }
       }
@@ -319,6 +334,7 @@ Deno.serve(async (req) => {
       });
     }
 
+    diagnosticStage = "load_product";
     const { data: product, error: productError } = await db
       .from("products")
       .select("current_version_id")
@@ -336,6 +352,7 @@ Deno.serve(async (req) => {
       });
     }
 
+    diagnosticStage = "load_published_version";
     const { data: version, error: versionError } = await db
       .from("product_versions")
       .select("storage_path,file_name")
@@ -354,6 +371,7 @@ Deno.serve(async (req) => {
       });
     }
 
+    diagnosticStage = "create_download_link";
     const { data: signed, error: signedError } = await db.storage
       .from("nexor-apk")
       .createSignedUrl(version.storage_path, 900, {
@@ -370,10 +388,19 @@ Deno.serve(async (req) => {
     });
   } catch (error) {
     console.error("order-access: falha ao consultar pedido", {
+      stage: diagnosticStage,
       message: error instanceof Error ? error.message : "unknown",
     });
+
+    // Treat temporary server/MP failures as retryable states. The browser keeps
+    // polling automatically and never shows a raw "Edge Function non-2xx" error.
     return reply(req, {
-      error: "Não foi possível consultar o pedido. A página tentará novamente automaticamente.",
-    }, 500);
+      status: "pending",
+      approved: false,
+      retrying: true,
+      payment_message: "Estamos aguardando a confirmação do Mercado Pago. A verificação automática continuará sem precisar de nenhuma ação.",
+      diagnostic_stage: diagnosticStage,
+      checked_at: new Date().toISOString(),
+    }, 200);
   }
 });
