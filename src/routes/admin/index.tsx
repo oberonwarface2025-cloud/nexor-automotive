@@ -44,6 +44,7 @@ const menu = [
   { id: "orders", label: "Pedidos", icon: ShoppingBag },
   { id: "product", label: "Produto e preço", icon: Package },
   { id: "versions", label: "Versões do APK", icon: Box },
+  { id: "trial", label: "Teste grátis", icon: Download },
   { id: "payments", label: "Pagamentos", icon: CreditCard },
 ] as const;
 type Section = (typeof menu)[number]["id"];
@@ -65,6 +66,9 @@ function AdminDashboard() {
   const [versionName, setVersionName] = useState("");
   const [releaseNotes, setReleaseNotes] = useState("");
   const [apk, setApk] = useState<File | null>(null);
+  const [trialApk, setTrialApk] = useState<File | null>(null);
+  const [trialFileName, setTrialFileName] = useState("");
+  const [trialActive, setTrialActive] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
@@ -91,6 +95,9 @@ function AdminDashboard() {
     setVersions(versionsResult.data ?? []);
     setOrders(ordersResult.data ?? []);
     setSummary(summaryResult.data as unknown as Summary);
+    const { data: trialData } = await (supabase as any).from("trial_config").select("file_name,active").eq("id", "main").maybeSingle();
+    setTrialFileName(trialData?.file_name ?? "");
+    setTrialActive(Boolean(trialData?.active));
   }, []);
 
   useEffect(() => {
@@ -193,6 +200,34 @@ function AdminDashboard() {
     } finally { setBusy(false); }
   }
 
+  async function uploadTrialApk(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!user || !trialApk) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      if (!trialApk.name.toLowerCase().endsWith(".apk")) throw new Error("Selecione um arquivo .apk.");
+      if (trialApk.size > 500 * 1024 * 1024) throw new Error("O APK ultrapassa o limite de 500 MB.");
+      const path = `trial/${Date.now()}-${trialApk.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+      const { error: uploadError } = await supabase.storage.from("nexor-trial-apk").upload(path, trialApk, { contentType: "application/vnd.android.package-archive", upsert: false });
+      if (uploadError) throw uploadError;
+      const { error: configError } = await (supabase as any).from("trial_config").upsert({ id: "main", apk_path: path, file_name: trialApk.name, active: true, updated_at: new Date().toISOString() });
+      if (configError) { await supabase.storage.from("nexor-trial-apk").remove([path]); throw configError; }
+      setTrialFileName(trialApk.name); setTrialActive(true); setTrialApk(null);
+      setNotice("APK de teste publicado. O cadastro já pode liberar o download.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível publicar o APK de teste."); }
+    finally { setBusy(false); }
+  }
+
+  async function toggleTrial(active: boolean) {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const { error: updateError } = await (supabase as any).from("trial_config").update({ active, updated_at: new Date().toISOString() }).eq("id", "main");
+      if (updateError) throw updateError;
+      setTrialActive(active); setNotice(active ? "Teste grátis ativado." : "Teste grátis pausado.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível alterar o teste grátis."); }
+    finally { setBusy(false); }
+  }
+
   async function signOut() {
     await supabase.auth.signOut();
     window.location.replace("/admin/login");
@@ -246,6 +281,11 @@ function AdminDashboard() {
             <form onSubmit={uploadApk} className="mt-6 space-y-4"><label className="block text-xs text-white/55">Número da versão<input required value={versionName} onChange={(event) => setVersionName(event.target.value)} placeholder="1.0.0" className="mt-2 w-full rounded-lg border border-white/10 bg-black/20 px-4 py-3 text-sm text-white outline-none focus:border-white/35" /></label><label className="block text-xs text-white/55">Arquivo APK<input required type="file" accept=".apk,application/vnd.android.package-archive" onChange={(event) => setApk(event.target.files?.[0] ?? null)} className="mt-2 block w-full rounded-lg border border-white/10 bg-black/20 p-3 text-xs text-white/60 file:mr-3 file:rounded-md file:border-0 file:bg-white file:px-3 file:py-2 file:text-xs file:font-semibold file:text-black" />{apk && <span className="mt-2 block text-[10px] text-white/40">{apk.name} · {(apk.size / 1024 / 1024).toFixed(1)} MB</span>}</label><label className="block text-xs text-white/55">Notas da versão<textarea value={releaseNotes} onChange={(event) => setReleaseNotes(event.target.value)} rows={3} placeholder="Melhorias e correções..." className="mt-2 w-full rounded-lg border border-white/10 bg-black/20 px-4 py-3 text-sm text-white outline-none focus:border-white/35" /></label><button disabled={busy || !apk} className="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-3 text-xs font-semibold text-black disabled:opacity-50"><Upload size={15} /> {busy ? "Enviando..." : "Enviar e publicar APK"}</button></form>
           </section>
           <section className="rounded-xl border border-white/[0.08] bg-[#121517] p-6"><h2 className="text-sm font-medium">Histórico de versões</h2><div className="mt-5 space-y-3">{versions.length ? versions.map((version) => <div key={version.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-4"><div><p className="text-sm">Versão {version.version}</p><p className="mt-1 text-[10px] text-white/35">{version.file_name} · {(version.file_size_bytes / 1024 / 1024).toFixed(1)} MB</p><p className="mt-1 text-[10px] text-white/30">{new Date(version.created_at).toLocaleString("pt-BR")}</p></div><span className={`rounded-full border px-3 py-1 text-[10px] ${version.status === "published" ? "border-emerald-300/20 text-emerald-200" : "border-white/10 text-white/45"}`}>{version.status === "published" ? "Publicada" : version.status === "draft" ? "Rascunho" : "Arquivada"}</span></div>) : <p className="py-8 text-center text-xs text-white/35">Nenhuma versão enviada.</p>}</div></section>
+        </div>}
+
+        {section === "trial" && <div className="mt-7 grid gap-5 xl:grid-cols-2">
+          <section className="rounded-xl border border-white/[0.08] bg-[#121517] p-6"><div className="flex items-center gap-3"><Download size={19}/><h2 className="text-sm font-medium">APK de teste gratuito</h2></div><p className="mt-3 text-xs leading-6 text-white/45">Este arquivo é independente do APK vendido. Substitua-o aqui sem alterar a versão paga.</p><div className="mt-5 rounded-lg border border-white/[0.07] p-4 text-xs"><p className="text-white/40">Arquivo atual</p><p className="mt-2 text-white/80">{trialFileName || "Nenhum APK publicado"}</p><p className={`mt-2 ${trialActive ? "text-emerald-200" : "text-amber-200"}`}>{trialActive ? "Teste disponível" : "Teste pausado"}</p></div><form onSubmit={uploadTrialApk} className="mt-6 space-y-4"><label className="block text-xs text-white/55">Selecionar APK de teste<input required type="file" accept=".apk,application/vnd.android.package-archive" onChange={event => setTrialApk(event.target.files?.[0] ?? null)} className="mt-2 block w-full rounded-lg border border-white/10 bg-black/20 p-3 text-xs text-white/60 file:mr-3 file:rounded-md file:border-0 file:bg-white file:px-3 file:py-2 file:text-xs file:font-semibold file:text-black"/></label><button disabled={busy || !trialApk} className="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-3 text-xs font-semibold text-black disabled:opacity-50"><Upload size={15}/>{busy ? "Enviando..." : "Publicar APK de teste"}</button></form><button disabled={busy || !trialFileName} onClick={() => void toggleTrial(!trialActive)} className="mt-4 rounded-lg border border-white/15 px-4 py-3 text-xs text-white/70 disabled:opacity-40">{trialActive ? "Pausar teste grátis" : "Ativar teste grátis"}</button></section>
+          <section className="rounded-xl border border-white/[0.08] bg-[#121517] p-6"><h2 className="text-sm font-medium">Como funciona</h2><ol className="mt-5 space-y-4 text-xs leading-6 text-white/50"><li>1. O visitante acessa a página Teste grátis e informa nome e e-mail.</li><li>2. O cadastro é salvo no Supabase.</li><li>3. Após o cadastro, o site mostra o download do APK configurado aqui.</li><li>4. O período de uma hora deve ser aplicado pelo próprio APK de teste.</li></ol><p className="mt-5 rounded-lg border border-amber-300/15 bg-amber-300/[0.05] p-4 text-xs leading-5 text-amber-100/70">O link do arquivo de teste é público. O cadastro registra os interessados, mas não impede que alguém compartilhe o endereço do APK.</p></section>
         </div>}
 
         {section === "orders" && <section className="mt-7 rounded-xl border border-white/[0.08] bg-[#121517] p-6"><h2 className="text-sm font-medium">Todos os pedidos recentes</h2><div className="mt-5 overflow-x-auto"><table className="w-full min-w-[620px] text-left text-xs"><thead className="text-[10px] uppercase tracking-wide text-white/35"><tr><th className="pb-3">Pedido</th><th className="pb-3">Produto</th><th className="pb-3">Valor</th><th className="pb-3">Status</th><th className="pb-3">Data</th></tr></thead><tbody>{orders.map((order) => <tr key={order.id} className="border-t border-white/[0.06] text-white/65"><td className="py-4 font-mono">{order.id.slice(0, 8)}</td><td>{order.product_name_snapshot}</td><td>{money(order.amount_cents)}</td><td>{order.status}</td><td>{new Date(order.created_at).toLocaleString("pt-BR")}</td></tr>)}</tbody></table>{!orders.length && <p className="py-8 text-center text-xs text-white/35">Nenhum pedido registrado ainda.</p>}</div></section>}
