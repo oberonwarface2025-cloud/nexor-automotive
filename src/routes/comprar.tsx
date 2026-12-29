@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, Copy, CreditCard, Download, LockKeyhole, ShieldCheck, Smartphone, Zap } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -35,13 +35,34 @@ function PurchasePage() {
   const [accessToken, setAccessToken] = useState("");
   const [orderStatus, setOrderStatus] = useState<OrderAccess | null>(null);
   const [copied, setCopied] = useState(false);
+  const [paymentNotice, setPaymentNotice] = useState("");
+  const checkInFlight = useRef(false);
 
   const checkOrder = useCallback(async (id: string, token: string) => {
-    const { data, error: invokeError } = await paymentsSupabase.functions.invoke("order-access", { body: { order_id: id, access_token: token } });
-    if (invokeError) throw invokeError;
-    if (data?.error) throw new Error(data.error);
-    setError("");
-    setOrderStatus(data as OrderAccess);
+    if (checkInFlight.current) return;
+    checkInFlight.current = true;
+    try {
+      const { data, error: invokeError } = await paymentsSupabase.functions.invoke("order-access", {
+        body: { order_id: id, access_token: token },
+      });
+
+      if (invokeError || data?.error) {
+        console.warn("Nexor: consulta de pagamento será repetida automaticamente.", {
+          message: invokeError?.message || data?.error || "Falha temporária",
+        });
+        setPaymentNotice("Estamos confirmando seu pagamento automaticamente. Não é necessário fazer nada; a página continuará verificando.");
+        return;
+      }
+
+      setPaymentNotice("");
+      setOrderStatus(data as OrderAccess);
+      if ((data as OrderAccess)?.approved) setError("");
+    } catch (cause) {
+      console.warn("Nexor: falha temporária na consulta automática do pagamento.", cause);
+      setPaymentNotice("Estamos aguardando o retorno do Mercado Pago. A confirmação será atualizada automaticamente.");
+    } finally {
+      checkInFlight.current = false;
+    }
   }, []);
 
   useEffect(() => {
@@ -61,7 +82,7 @@ function PurchasePage() {
     const token = queryParams.get("access_token") ?? hashParams.get("access_token") ?? "";
     if (id && token) {
       setOrderId(id); setAccessToken(token);
-      void checkOrder(id, token).catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : "Não foi possível consultar o pedido."); });
+      void checkOrder(id, token);
     }
     return () => { active = false; };
   }, [checkOrder]);
@@ -69,7 +90,7 @@ function PurchasePage() {
   useEffect(() => {
     const terminal = ["rejected", "cancelled", "refunded", "chargeback"];
     if (!orderId || !accessToken || (orderStatus?.approved && orderStatus.download_url) || terminal.includes(orderStatus?.status ?? "")) return;
-    const timer = window.setInterval(() => { void checkOrder(orderId, accessToken).catch((cause) => setError(cause instanceof Error ? cause.message : "Falha temporária ao consultar o pagamento. Tentando novamente.")); }, 5000);
+    const timer = window.setInterval(() => { void checkOrder(orderId, accessToken); }, 5000);
     return () => window.clearInterval(timer);
   }, [orderId, accessToken, orderStatus?.approved, orderStatus?.download_url, orderStatus?.status, checkOrder]);
 
@@ -104,7 +125,7 @@ function PurchasePage() {
         window.location.assign(result.checkout_url);
       } else {
         setCheckout(result);
-        void checkOrder(result.order_id, result.access_token).catch(() => undefined);
+        void checkOrder(result.order_id, result.access_token);
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Não foi possível iniciar o pagamento.");
@@ -136,7 +157,7 @@ function PurchasePage() {
       }
       if (data?.error) throw new Error(data.error);
       setCheckout(data as Checkout);
-      void checkOrder(orderId, accessToken).catch(() => undefined);
+      void checkOrder(orderId, accessToken);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Não foi possível atualizar o QR Code.");
     } finally {
@@ -182,8 +203,9 @@ function PurchasePage() {
               {(!checkout.qr_code && !checkout.qr_code_base64) && <button type="button" disabled={busy} onClick={() => void refreshPix()} className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-white px-3 py-3 text-xs font-semibold text-black disabled:opacity-50">{busy ? "Atualizando..." : "Atualizar QR Code"}</button>}
               <p className="mt-4 text-center text-[11px] text-white/40">Aguardando confirmação do pagamento...</p>
             </div>}
+            {paymentNotice && !orderStatus?.approved && <p role="status" className="mt-4 text-center text-[11px] leading-5 text-white/45">{paymentNotice}</p>}
             {orderStatus && <div role="status" className="mt-4 rounded-lg border border-white/10 bg-black/20 p-4 text-xs">
-              {orderStatus.approved ? <><p className="flex items-center gap-2 text-emerald-200"><CheckCircle2 size={16} /> Pagamento aprovado!</p>{orderStatus.download_url ? <a href={orderStatus.download_url} className="mt-4 flex items-center justify-center gap-2 rounded-lg bg-white px-4 py-3 font-semibold text-black"><Download size={15} /> Baixar Nexor Launcher</a> : <p className="mt-2 text-white/50">{orderStatus.download_message || "Pagamento confirmado. A versão oficial ainda não está disponível para download."}</p>}</> : <><p className="text-white/55">{orderStatus.payment_message || (orderStatus.status === "pending" ? "Aguardando confirmação do pagamento pelo Mercado Pago." : "Status do pedido: " + orderStatus.status + ".")}</p><button type="button" disabled={busy} onClick={() => void checkOrder(orderId, accessToken).catch((cause) => setError(cause instanceof Error ? cause.message : "Não foi possível verificar o pagamento agora."))} className="mt-3 w-full rounded-lg border border-white/15 px-3 py-2.5 text-xs text-white hover:bg-white/5 disabled:opacity-50">{busy ? "Verificando..." : "Verificar pagamento agora"}</button></>}
+              {orderStatus.approved ? <><p className="flex items-center gap-2 text-emerald-200"><CheckCircle2 size={16} /> Pagamento aprovado!</p>{orderStatus.download_url ? <a href={orderStatus.download_url} className="mt-4 flex items-center justify-center gap-2 rounded-lg bg-white px-4 py-3 font-semibold text-black"><Download size={15} /> Baixar Nexor Launcher</a> : <p className="mt-2 text-white/50">{orderStatus.download_message || "Pagamento confirmado. A versão oficial ainda não está disponível para download."}</p>}</> : <><p className="text-white/55">{orderStatus.payment_message || (orderStatus.status === "pending" ? "Aguardando confirmação do pagamento pelo Mercado Pago. Esta página verificará automaticamente." : "Status do pedido: " + orderStatus.status + ".")}</p></>}
             </div>}
             <div className="mt-5 flex items-center justify-center gap-2 text-[10px] text-white/30"><ShieldCheck size={14} /> Pagamento processado pelo Mercado Pago</div>
             <div className="mt-6 border-t border-white/[0.07] pt-5 text-[10px] leading-5 text-white/30"><p className="flex items-center gap-2"><Check size={12} /> Liberação somente após confirmação do pagamento</p><p className="mt-1 flex items-center gap-2"><Check size={12} /> Link individual de download com validade de 15 minutos</p></div>
