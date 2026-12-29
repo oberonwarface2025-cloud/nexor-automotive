@@ -36,7 +36,7 @@ function TrialPage() {
           setDownloadUrl(urlData.publicUrl);
         }
       })
-      .catch(() => { if (alive) setError("Não foi possível carregar o teste grátis. Tente novamente em instantes."); })
+      .catch(() => { if (alive) setConfig(null); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, []);
@@ -44,10 +44,6 @@ function TrialPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-    if (!config?.active || !config.apk_path || !downloadUrl) {
-      setError("O APK de teste ainda não está disponível. Volte em breve.");
-      return;
-    }
     setBusy(true);
     try {
       const { error: insertError } = await (supabase as any).from("trial_leads").insert({
@@ -55,6 +51,11 @@ function TrialPage() {
         email: email.trim().toLowerCase(),
       });
       if (insertError && insertError.code !== "23505") throw insertError;
+      // The registration is valid even when the trial APK has not been published yet.
+      if (config?.active && config.apk_path) {
+        const { data: urlData } = supabase.storage.from("nexor-trial-apk").getPublicUrl(config.apk_path);
+        setDownloadUrl(urlData.publicUrl);
+      }
       setSuccess(true);
     } catch {
       setError("Não foi possível concluir o cadastro. Confira os dados e tente novamente.");
@@ -84,8 +85,8 @@ function TrialPage() {
           {success ? <div className="py-6 text-center">
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-300/10 text-emerald-200"><CheckCircle2 size={25}/></span>
             <h2 className="mt-5 text-xl font-medium">Cadastro concluído</h2>
-            <p className="mt-2 text-xs leading-6 text-white/45">Seu acesso ao arquivo de teste está liberado. O período de uma hora é controlado pelo aplicativo de teste.</p>
-            <a href={downloadUrl} target="_blank" rel="noreferrer" className="mt-7 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-white px-5 py-3.5 text-sm font-semibold text-black">Baixar APK de teste <ArrowUpRight size={17}/></a>
+            <p className="mt-2 text-xs leading-6 text-white/45">{downloadUrl ? "Seu cadastro foi confirmado e o download está liberado. O período de uma hora é controlado pelo aplicativo de teste." : "Seu cadastro foi confirmado. O link para baixar o APK será disponibilizado nesta página assim que o arquivo de teste for publicado."}</p>
+            {downloadUrl && <a href={downloadUrl} target="_blank" rel="noreferrer" className="mt-7 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-white px-5 py-3.5 text-sm font-semibold text-black">Baixar APK de teste <ArrowUpRight size={17}/></a>}
           </div> : <>
             <p className="text-[10px] tracking-[.2em] text-white/40">ACESSO DE TESTE</p>
             <h2 className="mt-3 text-2xl font-medium">Comece por aqui.</h2>
@@ -93,10 +94,8 @@ function TrialPage() {
             <form onSubmit={submit} className="mt-7 space-y-4">
               <label className="block text-xs text-white/55">Nome<input required minLength={2} maxLength={100} autoComplete="name" value={name} onChange={e=>setName(e.target.value)} placeholder="Seu nome" className="mt-2 w-full rounded-lg border border-white/10 bg-black/20 px-4 py-3 text-sm text-white outline-none placeholder:text-white/25 focus:border-white/35"/></label>
               <label className="block text-xs text-white/55">E-mail<input required type="email" maxLength={254} autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="voce@email.com" className="mt-2 w-full rounded-lg border border-white/10 bg-black/20 px-4 py-3 text-sm text-white outline-none placeholder:text-white/25 focus:border-white/35"/></label>
-              <button disabled={busy || loading || !config?.active || !config.apk_path} className="flex w-full items-center justify-center gap-2 rounded-lg bg-white px-5 py-3.5 text-sm font-semibold text-black disabled:cursor-not-allowed disabled:opacity-40">{busy ? <><LoaderCircle size={16} className="animate-spin"/> Liberando acesso...</> : "Cadastrar e liberar teste grátis"} <ArrowUpRight size={17}/></button>
+              <button disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-lg bg-white px-5 py-3.5 text-sm font-semibold text-black disabled:cursor-not-allowed disabled:opacity-40">{busy ? <><LoaderCircle size={16} className="animate-spin"/> Liberando acesso...</> : "Cadastrar e liberar teste grátis"} <ArrowUpRight size={17}/></button>
             </form>
-            {loading && <p className="mt-4 text-center text-xs text-white/35">Verificando disponibilidade do APK...</p>}
-            {!loading && (!config?.active || !config.apk_path) && <p className="mt-4 text-center text-xs text-amber-200/70">O APK de teste ainda não foi publicado. Tente novamente mais tarde.</p>}
             {error && <p role="alert" className="mt-4 rounded-lg border border-red-400/20 bg-red-400/[0.06] p-3 text-xs leading-5 text-red-100">{error}</p>}
             <p className="mt-5 text-[10px] leading-5 text-white/30">Ao enviar, você concorda com o uso dos dados informados para registrar a solicitação de teste do Nexor Launcher.</p>
           </>}
