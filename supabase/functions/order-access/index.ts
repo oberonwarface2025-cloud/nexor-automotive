@@ -54,6 +54,9 @@ async function findMercadoPagoPayment(token: string, order: {
   searchUrl.searchParams.set("external_reference", order.id);
   searchUrl.searchParams.set("sort", "date_created");
   searchUrl.searchParams.set("criteria", "desc");
+  searchUrl.searchParams.set("range", "date_created");
+  searchUrl.searchParams.set("begin_date", "NOW-30DAYS");
+  searchUrl.searchParams.set("end_date", "NOW");
   searchUrl.searchParams.set("limit", "10");
 
   const searchResponse = await fetch(searchUrl, {
