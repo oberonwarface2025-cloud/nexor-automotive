@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, LockKeyhole, ShieldCheck, Mail, LoaderCircle } from "lucide-react";
+import { ArrowLeft, LockKeyhole, ShieldCheck, LoaderCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 const ADMIN_EMAIL = "weltomtavares01@gmail.com";
@@ -106,7 +106,6 @@ function AdminLogin() {
           {mode === "login" && <button type="button" onClick={() => { setMode("register"); setError(""); setMessage(""); }} className="hover:text-white">Primeiro acesso? Criar conta</button>}
           {mode === "login" && <button type="button" onClick={() => { setMode("reset"); setError(""); setMessage(""); }} className="hover:text-white">Esqueci minha senha</button>}
         </div>
-        <div className="mt-7 flex gap-3 rounded-xl border border-white/10 bg-white/[0.035] p-4 text-xs leading-5 text-white/50"><Mail size={17} className="mt-0.5 shrink-0" /><p>O acesso é restrito a {ADMIN_EMAIL}. No primeiro acesso, crie sua conta e confirme o e-mail recebido. A permissão de administrador é concedida pelo Supabase.</p></div>
       </div>
     </main>
   );
