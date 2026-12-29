@@ -1,1 +1,9 @@
 project_id = "ttqohtzjyguaovnzcide"
+[functions.create-checkout]
+verify_jwt = false
+
+[functions.mercadopago-webhook]
+verify_jwt = false
+
+[functions.order-access]
+verify_jwt = false
