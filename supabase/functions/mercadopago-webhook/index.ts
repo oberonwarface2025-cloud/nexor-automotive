@@ -117,6 +117,34 @@ Deno.serve(async (req) => {
     if (!orderId) return reply({ received: true, ignored: true });
 
     const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
+
+    // Test-mode payments must never release the production APK, even if a test
+    // payment simulator reports an approved status.
+    if (payment.live_mode === false) {
+      const { data: testOrder, error: testOrderError } = await db
+        .from("orders")
+        .select("id")
+        .eq("id", orderId)
+        .maybeSingle();
+      if (testOrderError) throw testOrderError;
+      if (testOrder) {
+        const { error: eventError } = await db.from("payment_events").upsert({
+          event_key: "mp-payment:" + paymentId + ":test-mode",
+          order_id: testOrder.id,
+          mp_payment_id: paymentId,
+          status: String(payment.status ?? "pending"),
+          processing_status: "ignored_test_mode",
+          error_message: "Cobrança criada em ambiente de testes; não libera produto oficial.",
+          processed_at: new Date().toISOString(),
+        }, { onConflict: "event_key", ignoreDuplicates: true });
+        if (eventError) throw eventError;
+        await db.from("orders").update({
+          mp_payment_id: paymentId,
+          status_detail: "Pagamento em ambiente de testes (live_mode=false).",
+        }).eq("id", testOrder.id);
+      }
+      return reply({ received: true, ignored: true, reason: "test_mode" });
+    }
     const { data: order, error: orderError } = await db
       .from("orders")
       .select("id,amount_cents,currency,status")
