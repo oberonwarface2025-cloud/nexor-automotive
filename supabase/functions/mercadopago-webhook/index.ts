@@ -7,14 +7,13 @@ const reply = (data: unknown, status = 200) =>
   });
 
 function getNotificationPaymentId(body: Record<string, any>, url: URL) {
-  const queryId =
-    url.searchParams.get("data.id") ??
-    url.searchParams.get("id") ??
-    "";
-  const bodyId = body?.data?.id ?? body?.id ?? "";
+  // The top-level body.id is the notification ID, not the payment ID.
+  // Prefer the signed query parameter, then data.id from the body.
+  const queryId = url.searchParams.get("data.id") ?? "";
+  const bodyDataId = body?.data?.id ?? "";
   const resource = String(body?.resource ?? "");
   const resourceId = resource.match(/\/payments\/(\d+)/)?.[1] ?? "";
-  const candidate = String(bodyId || queryId || resourceId || "").trim();
+  const candidate = String(queryId || bodyDataId || resourceId || "").trim();
   return /^\d+$/.test(candidate) ? candidate : "";
 }
 
@@ -88,7 +87,8 @@ Deno.serve(async (req) => {
     const notificationType = String(body?.type ?? body?.topic ?? url.searchParams.get("type") ?? url.searchParams.get("topic") ?? "");
     const action = String(body?.action ?? "");
     const queryPaymentId = String(url.searchParams.get("data.id") ?? "").trim();
-    const bodyPaymentId = String(body?.data?.id ?? body?.id ?? "").trim();
+    // body.id identifica a notificação; somente data.id identifica o pagamento.
+    const bodyPaymentId = String(body?.data?.id ?? "").trim();
     const paymentId = getNotificationPaymentId(body, url);
 
     // Mercado Pago reports type="payment" and action="payment.updated"/"payment.created".
@@ -125,6 +125,13 @@ Deno.serve(async (req) => {
     }
 
     const payment = await response.json();
+    if (String(payment.id ?? "") !== paymentId) {
+      console.error("mp-webhook: API retornou um ID de pagamento diferente do notificado.", {
+        requested_payment_id: paymentId,
+        returned_payment_id: String(payment.id ?? ""),
+      });
+      return reply({ error: "O pagamento retornado não corresponde à notificação." }, 502);
+    }
     const orderId = String(payment.external_reference ?? "");
     if (!orderId) return reply({ received: true, ignored: true });
 
@@ -193,6 +200,36 @@ Deno.serve(async (req) => {
     const nextStatus = statusMap[paymentStatus] ?? "pending";
     const eventKey = "mp-payment:" + paymentId + ":" + paymentStatus;
 
+    // Atualize primeiro o pedido. O registro em payment_events é trilha de auditoria:
+    // uma falha nessa tabela não pode impedir a confirmação de um pagamento já validado
+    // diretamente na API oficial do Mercado Pago.
+    const terminal = ["refunded", "chargeback"];
+    const currentStatus = String(order.status);
+    const isAlreadyTerminal = terminal.includes(currentStatus);
+    const preserveApproved = currentStatus === "approved" && !terminal.includes(nextStatus);
+
+    if (!isAlreadyTerminal) {
+      const patch: Record<string, unknown> = {
+        mp_payment_id: paymentId,
+        status_detail: String(payment.status_detail ?? "").slice(0, 500) || null,
+      };
+
+      if (nextStatus !== "pending" && !preserveApproved) {
+        patch.status = nextStatus;
+      }
+      if (nextStatus === "approved") {
+        patch.paid_at = payment.date_approved ?? new Date().toISOString();
+        // O status usado pelo enum existente e pelo fluxo de downloads é "approved".
+      }
+
+      const { error: updateError } = await db
+        .from("orders")
+        .update(patch)
+        .eq("id", order.id);
+
+      if (updateError) throw updateError;
+    }
+
     const { error: eventError } = await db.from("payment_events").upsert({
       event_key: eventKey,
       order_id: order.id,
@@ -202,40 +239,20 @@ Deno.serve(async (req) => {
       processed_at: new Date().toISOString(),
     }, { onConflict: "event_key", ignoreDuplicates: true });
 
-    if (eventError) throw eventError;
-
-    // Protege contra notificações atrasadas: approved não volta para pending/rejected,
-    // e estados de estorno/chargeback nunca voltam a liberar o produto.
-    const terminal = ["refunded", "chargeback"];
-    const shouldUpdate =
-      !terminal.includes(String(order.status)) &&
-      (order.status !== "approved" || terminal.includes(nextStatus)) &&
-      nextStatus !== "pending";
-
-    if (shouldUpdate) {
-      const patch: Record<string, unknown> = {
-        status: nextStatus,
-        status_detail: String(payment.status_detail ?? "").slice(0, 500) || null,
-        mp_payment_id: paymentId,
-      };
-
-      if (nextStatus === "approved") {
-        patch.paid_at = payment.date_approved ?? new Date().toISOString();
-      }
-
-      const { error: updateError } = await db
-        .from("orders")
-        .update(patch)
-        .eq("id", order.id);
-
-      if (updateError) throw updateError;
-    } else if (!order.mp_payment_id) {
-      const { error: saveIdError } = await db
-        .from("orders")
-        .update({ mp_payment_id: paymentId })
-        .eq("id", order.id);
-      if (saveIdError) throw saveIdError;
+    if (eventError) {
+      console.error("mp-webhook: pagamento conciliado, mas falhou o registro de auditoria.", {
+        order_id: order.id,
+        payment_id: paymentId,
+        error: eventError.message,
+      });
     }
+
+    console.info("mp-webhook: pagamento consultado e pedido sincronizado.", {
+      order_id: order.id,
+      payment_id: paymentId,
+      payment_status: paymentStatus,
+      order_was_terminal: isAlreadyTerminal,
+    });
 
     return reply({ received: true, status: nextStatus });
   } catch (error) {
