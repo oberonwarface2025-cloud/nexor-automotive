@@ -17,6 +17,28 @@ export const Route = createFileRoute("/admin/")({
 
 const ADMIN_EMAIL = "weltomtavares01@gmail.com";
 const PRODUCT_ID = "8cf38205-0f40-4e02-a7cc-d64e4c880b9e";
+const PAYMENT_SUPABASE_URL = import.meta.env.VITE_PAYMENT_SUPABASE_URL as string;
+const PAYMENT_SUPABASE_KEY = import.meta.env.VITE_PAYMENT_SUPABASE_PUBLISHABLE_KEY as string;
+
+async function paymentAdminRequest(method: "GET" | "POST", priceCents?: number) {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session?.access_token) throw new Error("Sua sessão expirou. Entre novamente no painel.");
+  if (!PAYMENT_SUPABASE_URL || !PAYMENT_SUPABASE_KEY) {
+    throw new Error("Integração de pagamentos ainda não configurada no site.");
+  }
+  const response = await fetch(`${PAYMENT_SUPABASE_URL}/functions/v1/update-product-price`, {
+    method,
+    headers: {
+      "Content-Type": "application/json",
+      apikey: PAYMENT_SUPABASE_KEY,
+      Authorization: `Bearer ${session.access_token}`,
+    },
+    ...(method === "POST" ? { body: JSON.stringify({ price_cents: priceCents }) } : {}),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || "Não foi possível sincronizar o preço com o checkout.");
+  return result as { price_cents: number; active: boolean };
+}
 const menu = [
   { id: "overview", label: "Visão geral", icon: LayoutDashboard },
   { id: "orders", label: "Pedidos", icon: ShoppingBag },
@@ -111,13 +133,10 @@ function AdminDashboard() {
       const value = Number(normalized);
       if (!Number.isFinite(value) || value <= 0 || value > 999999) throw new Error("Informe um preço válido maior que zero.");
       const cents = Math.round(value * 100);
-      const { data, error: updateError } = await supabase.from("products").update({
-        price_cents: cents,
-        active: Boolean(product.current_version_id),
-      }).eq("id", product.id).select("*").single();
-      if (updateError) throw updateError;
-      setProduct(data);
-      setNotice("Preço salvo no Supabase com sucesso.");
+      const updated = await paymentAdminRequest("POST", cents);
+      setProduct({ ...product, price_cents: updated.price_cents, active: updated.active });
+      setPrice((updated.price_cents / 100).toFixed(2).replace(".", ","));
+      setNotice("Preço atualizado no banco usado pelo checkout. As próximas compras usarão esse valor.");
       await loadData();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Não foi possível salvar o preço.");
