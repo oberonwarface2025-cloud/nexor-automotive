@@ -32,6 +32,6 @@ jobs:
             exit 1
           fi
 
-          supabase functions deploy create-checkout --project-ref "$SUPABASE_PROJECT_REF"
-          supabase functions deploy mercadopago-webhook --project-ref "$SUPABASE_PROJECT_REF"
-          supabase functions deploy order-access --project-ref "$SUPABASE_PROJECT_REF"
+          supabase functions deploy create-checkout --project-ref "$SUPABASE_PROJECT_REF" --yes
+          supabase functions deploy mercadopago-webhook --project-ref "$SUPABASE_PROJECT_REF" --yes
+          supabase functions deploy order-access --project-ref "$SUPABASE_PROJECT_REF" --yes
