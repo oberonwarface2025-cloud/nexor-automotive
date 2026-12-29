@@ -58,11 +58,11 @@ function Index() {
   const [infoOpen, setInfoOpen] = useState(false);
   const [theme, setTheme] = useState("mint");
   const [menuOpen, setMenuOpen] = useState(false);
-  const navLinks = [{ label: "O launcher", href: "#launcher" }, { label: "Recursos", href: "#recursos" }, { label: "Teste grátis", href: "#teste" }, { label: "Comprar", href: "/comprar" }];
+  const navLinks = [{ label: "O launcher", href: "#launcher" }, { label: "Recursos", href: "#recursos" }, { label: "Teste grátis", href: "/teste-gratis" }, { label: "Comprar", href: "/comprar" }];
   return <div id="inicio">
     <header className="site-header"><div className="header-inner"><Brand /><nav aria-label="Navegação principal" className="desktop-nav">{navLinks.map((link) => <a key={link.href} href={link.href}>{link.label}</a>)}</nav><a className="header-cta" href="/comprar">Comprar agora <ArrowUpRight size={15} /></a><button className="mobile-menu-button" aria-label={menuOpen ? "Fechar menu" : "Abrir menu"} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X size={23} /> : <Menu size={23} />}</button></div>{menuOpen && <nav className="mobile-nav" aria-label="Navegação no celular">{navLinks.map((link) => <a key={link.href} href={link.href} onClick={() => setMenuOpen(false)}>{link.label}<ArrowUpRight size={17} /></a>)}</nav>}</header>
     <main>
-      <section className="hero"><div className="hero-eyebrow"><span /> UMA NOVA DIREÇÃO PARA SUA CENTRAL</div><h1>Seu carro.<br /><span>Uma nova experiência.</span></h1><p>Uma tela inicial pensada para sua central Android.<br />Mais organização, personalização e acesso rápido ao que importa.</p><div className="hero-actions"><a href="/comprar" className="button button-primary">Comprar Nexor Launcher <ArrowUpRight size={18} /></a><a href="#teste" className="button button-text">Experimentar grátis <ArrowRight size={16} /></a></div><div className="hero-note"><span className="tiny-android"><Smartphone size={13} /></span> Pensado para centrais Android <span className="note-divider" /> Feito para a estrada</div>
+      <section className="hero"><div className="hero-eyebrow"><span /> UMA NOVA DIREÇÃO PARA SUA CENTRAL</div><h1>Seu carro.<br /><span>Uma nova experiência.</span></h1><p>Uma tela inicial pensada para sua central Android.<br />Mais organização, personalização e acesso rápido ao que importa.</p><div className="hero-actions"><a href="/comprar" className="button button-primary">Comprar Nexor Launcher <ArrowUpRight size={18} /></a><a href="/teste-gratis" className="button button-text">Experimentar grátis <ArrowRight size={16} /></a></div><div className="hero-note"><span className="tiny-android"><Smartphone size={13} /></span> Pensado para centrais Android <span className="note-divider" /> Feito para a estrada</div>
       </section>
       <section className="trial-section section-shell" id="teste">
         <div className="trial-copy">
@@ -70,7 +70,7 @@ function Index() {
           <h2>Conheça a Nexor<br /><span>por 1 hora, grátis.</span></h2>
           <p>Explore a experiência na sua própria central Android antes de adquirir a licença completa.</p>
           <ul><li><Check size={16} /> 1 hora de acesso para testar</li><li><Check size={16} /> Sem compromisso de compra</li><li><Check size={16} /> Conheça a interface no seu equipamento</li></ul>
-          <a className="button button-primary" href="mailto:weltomtavares01@gmail.com?subject=Teste%20gr%C3%A1tis%20Nexor%20Launcher">Solicitar teste grátis <ArrowUpRight size={18} /></a>
+          <a className="button button-primary" href="/teste-gratis">Solicitar teste grátis <ArrowUpRight size={18} /></a>
         </div>
         <div className="trial-visual" aria-label="Teste grátis por uma hora">
           <div className="trial-clock"><span>01</span><small>HORA GRÁTIS</small></div>
