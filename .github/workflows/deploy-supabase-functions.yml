@@ -34,4 +34,5 @@ jobs:
 
           supabase functions deploy create-checkout --project-ref "$SUPABASE_PROJECT_REF" --yes
           supabase functions deploy mercadopago-webhook --project-ref "$SUPABASE_PROJECT_REF" --yes
-          supabase functions deploy order-access --project-ref "$SUPABASE_PROJECT_REF" --yes\n          supabase functions deploy update-product-price --project-ref "$SUPABASE_PROJECT_REF" --yes
+          supabase functions deploy order-access --project-ref "$SUPABASE_PROJECT_REF" --yes
+          supabase functions deploy update-product-price --project-ref "$SUPABASE_PROJECT_REF" --yes
