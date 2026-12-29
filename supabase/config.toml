@@ -7,3 +7,5 @@ verify_jwt = false
 
 [functions.order-access]
 verify_jwt = false
+[functions.update-product-price]
+verify_jwt = false
