@@ -10,33 +10,248 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as ComprarRouteImport } from './routes/comprar'
+import { Route as AuthenticatedAdminRouteRouteImport } from './routes/_authenticated/_admin/route'
+import { Route as AdminLoginRouteImport } from './routes/admin.login'
+import { Route as AdminResetPasswordRouteImport } from './routes/admin.reset-password'
+import { Route as CompraRetornoRouteImport } from './routes/compra.retorno'
+import { Route as DownloadTokenRouteImport } from './routes/download.$token'
+import { Route as ApiPublicMercadopagoWebhookRouteImport } from './routes/api/public/mercadopago-webhook'
+import { Route as AuthenticatedAdminAdminIndexRouteImport } from './routes/_authenticated/_admin/admin.index'
+import { Route as AuthenticatedAdminAdminAuditoriaRouteImport } from './routes/_authenticated/_admin/admin.auditoria'
+import { Route as AuthenticatedAdminAdminClientesRouteImport } from './routes/_authenticated/_admin/admin.clientes'
+import { Route as AuthenticatedAdminAdminDownloadsRouteImport } from './routes/_authenticated/_admin/admin.downloads'
+import { Route as AuthenticatedAdminAdminPedidosRouteImport } from './routes/_authenticated/_admin/admin.pedidos'
+import { Route as AuthenticatedAdminAdminProdutoRouteImport } from './routes/_authenticated/_admin/admin.produto'
+import { Route as AuthenticatedAdminAdminVersoesRouteImport } from './routes/_authenticated/_admin/admin.versoes'
+import { Route as ApiPublicDownloadTokenRouteImport } from './routes/api/public/download.$token'
+import { Route as AuthenticatedAdminAdminPedidosOrderIdRouteImport } from './routes/_authenticated/_admin/admin.pedidos.$orderId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ComprarRoute = ComprarRouteImport.update({
+  id: '/comprar',
+  path: '/comprar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedAdminRouteRoute = AuthenticatedAdminRouteRouteImport.update({
+  id: '/_admin',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AdminLoginRoute = AdminLoginRouteImport.update({
+  id: '/admin/login',
+  path: '/admin/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminResetPasswordRoute = AdminResetPasswordRouteImport.update({
+  id: '/admin/reset-password',
+  path: '/admin/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CompraRetornoRoute = CompraRetornoRouteImport.update({
+  id: '/compra/retorno',
+  path: '/compra/retorno',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DownloadTokenRoute = DownloadTokenRouteImport.update({
+  id: '/download/$token',
+  path: '/download/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicMercadopagoWebhookRoute =
+  ApiPublicMercadopagoWebhookRouteImport.update({
+    id: '/api/public/mercadopago-webhook',
+    path: '/api/public/mercadopago-webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const AuthenticatedAdminAdminIndexRoute =
+  AuthenticatedAdminAdminIndexRouteImport.update({
+    id: '/admin/',
+    path: '/admin/',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminAdminAuditoriaRoute =
+  AuthenticatedAdminAdminAuditoriaRouteImport.update({
+    id: '/admin/auditoria',
+    path: '/admin/auditoria',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminAdminClientesRoute =
+  AuthenticatedAdminAdminClientesRouteImport.update({
+    id: '/admin/clientes',
+    path: '/admin/clientes',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminAdminDownloadsRoute =
+  AuthenticatedAdminAdminDownloadsRouteImport.update({
+    id: '/admin/downloads',
+    path: '/admin/downloads',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminAdminPedidosRoute =
+  AuthenticatedAdminAdminPedidosRouteImport.update({
+    id: '/admin/pedidos',
+    path: '/admin/pedidos',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminAdminProdutoRoute =
+  AuthenticatedAdminAdminProdutoRouteImport.update({
+    id: '/admin/produto',
+    path: '/admin/produto',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminAdminVersoesRoute =
+  AuthenticatedAdminAdminVersoesRouteImport.update({
+    id: '/admin/versoes',
+    path: '/admin/versoes',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const ApiPublicDownloadTokenRoute = ApiPublicDownloadTokenRouteImport.update({
+  id: '/api/public/download/$token',
+  path: '/api/public/download/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedAdminAdminPedidosOrderIdRoute =
+  AuthenticatedAdminAdminPedidosOrderIdRouteImport.update({
+    id: '/$orderId',
+    path: '/$orderId',
+    getParentRoute: () => AuthenticatedAdminAdminPedidosRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/comprar': typeof ComprarRoute
+  '/admin/login': typeof AdminLoginRoute
+  '/admin/reset-password': typeof AdminResetPasswordRoute
+  '/compra/retorno': typeof CompraRetornoRoute
+  '/download/$token': typeof DownloadTokenRoute
+  '/api/public/mercadopago-webhook': typeof ApiPublicMercadopagoWebhookRoute
+  '/admin/auditoria': typeof AuthenticatedAdminAdminAuditoriaRoute
+  '/admin/clientes': typeof AuthenticatedAdminAdminClientesRoute
+  '/admin/downloads': typeof AuthenticatedAdminAdminDownloadsRoute
+  '/admin/pedidos': typeof AuthenticatedAdminAdminPedidosRouteWithChildren
+  '/admin/produto': typeof AuthenticatedAdminAdminProdutoRoute
+  '/admin/versoes': typeof AuthenticatedAdminAdminVersoesRoute
+  '/api/public/download/$token': typeof ApiPublicDownloadTokenRoute
+  '/admin/': typeof AuthenticatedAdminAdminIndexRoute
+  '/admin/pedidos/$orderId': typeof AuthenticatedAdminAdminPedidosOrderIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/comprar': typeof ComprarRoute
+  '/admin/login': typeof AdminLoginRoute
+  '/admin/reset-password': typeof AdminResetPasswordRoute
+  '/compra/retorno': typeof CompraRetornoRoute
+  '/download/$token': typeof DownloadTokenRoute
+  '/api/public/mercadopago-webhook': typeof ApiPublicMercadopagoWebhookRoute
+  '/admin/auditoria': typeof AuthenticatedAdminAdminAuditoriaRoute
+  '/admin/clientes': typeof AuthenticatedAdminAdminClientesRoute
+  '/admin/downloads': typeof AuthenticatedAdminAdminDownloadsRoute
+  '/admin/pedidos': typeof AuthenticatedAdminAdminPedidosRouteWithChildren
+  '/admin/produto': typeof AuthenticatedAdminAdminProdutoRoute
+  '/admin/versoes': typeof AuthenticatedAdminAdminVersoesRoute
+  '/api/public/download/$token': typeof ApiPublicDownloadTokenRoute
+  '/admin': typeof AuthenticatedAdminAdminIndexRoute
+  '/admin/pedidos/$orderId': typeof AuthenticatedAdminAdminPedidosOrderIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/comprar': typeof ComprarRoute
+  '/_authenticated/_admin': typeof AuthenticatedAdminRouteRouteWithChildren
+  '/admin/login': typeof AdminLoginRoute
+  '/admin/reset-password': typeof AdminResetPasswordRoute
+  '/compra/retorno': typeof CompraRetornoRoute
+  '/download/$token': typeof DownloadTokenRoute
+  '/api/public/mercadopago-webhook': typeof ApiPublicMercadopagoWebhookRoute
+  '/_authenticated/_admin/admin/auditoria': typeof AuthenticatedAdminAdminAuditoriaRoute
+  '/_authenticated/_admin/admin/clientes': typeof AuthenticatedAdminAdminClientesRoute
+  '/_authenticated/_admin/admin/downloads': typeof AuthenticatedAdminAdminDownloadsRoute
+  '/_authenticated/_admin/admin/pedidos': typeof AuthenticatedAdminAdminPedidosRouteWithChildren
+  '/_authenticated/_admin/admin/produto': typeof AuthenticatedAdminAdminProdutoRoute
+  '/_authenticated/_admin/admin/versoes': typeof AuthenticatedAdminAdminVersoesRoute
+  '/api/public/download/$token': typeof ApiPublicDownloadTokenRoute
+  '/_authenticated/_admin/admin/': typeof AuthenticatedAdminAdminIndexRoute
+  '/_authenticated/_admin/admin/pedidos/$orderId': typeof AuthenticatedAdminAdminPedidosOrderIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/comprar'
+    | '/admin/login'
+    | '/admin/reset-password'
+    | '/compra/retorno'
+    | '/download/$token'
+    | '/api/public/mercadopago-webhook'
+    | '/admin/auditoria'
+    | '/admin/clientes'
+    | '/admin/downloads'
+    | '/admin/pedidos'
+    | '/admin/produto'
+    | '/admin/versoes'
+    | '/api/public/download/$token'
+    | '/admin/'
+    | '/admin/pedidos/$orderId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/comprar'
+    | '/admin/login'
+    | '/admin/reset-password'
+    | '/compra/retorno'
+    | '/download/$token'
+    | '/api/public/mercadopago-webhook'
+    | '/admin/auditoria'
+    | '/admin/clientes'
+    | '/admin/downloads'
+    | '/admin/pedidos'
+    | '/admin/produto'
+    | '/admin/versoes'
+    | '/api/public/download/$token'
+    | '/admin'
+    | '/admin/pedidos/$orderId'
+  id:
+    | '__root__'
+    | '/'
+    | '/_authenticated'
+    | '/comprar'
+    | '/_authenticated/_admin'
+    | '/admin/login'
+    | '/admin/reset-password'
+    | '/compra/retorno'
+    | '/download/$token'
+    | '/api/public/mercadopago-webhook'
+    | '/_authenticated/_admin/admin/auditoria'
+    | '/_authenticated/_admin/admin/clientes'
+    | '/_authenticated/_admin/admin/downloads'
+    | '/_authenticated/_admin/admin/pedidos'
+    | '/_authenticated/_admin/admin/produto'
+    | '/_authenticated/_admin/admin/versoes'
+    | '/api/public/download/$token'
+    | '/_authenticated/_admin/admin/'
+    | '/_authenticated/_admin/admin/pedidos/$orderId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  ComprarRoute: typeof ComprarRoute
+  AdminLoginRoute: typeof AdminLoginRoute
+  AdminResetPasswordRoute: typeof AdminResetPasswordRoute
+  CompraRetornoRoute: typeof CompraRetornoRoute
+  DownloadTokenRoute: typeof DownloadTokenRoute
+  ApiPublicMercadopagoWebhookRoute: typeof ApiPublicMercadopagoWebhookRoute
+  ApiPublicDownloadTokenRoute: typeof ApiPublicDownloadTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +263,193 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/comprar': {
+      id: '/comprar'
+      path: '/comprar'
+      fullPath: '/comprar'
+      preLoaderRoute: typeof ComprarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/_admin': {
+      id: '/_authenticated/_admin'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedAdminRouteRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/admin/login': {
+      id: '/admin/login'
+      path: '/admin/login'
+      fullPath: '/admin/login'
+      preLoaderRoute: typeof AdminLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/reset-password': {
+      id: '/admin/reset-password'
+      path: '/admin/reset-password'
+      fullPath: '/admin/reset-password'
+      preLoaderRoute: typeof AdminResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/compra/retorno': {
+      id: '/compra/retorno'
+      path: '/compra/retorno'
+      fullPath: '/compra/retorno'
+      preLoaderRoute: typeof CompraRetornoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/download/$token': {
+      id: '/download/$token'
+      path: '/download/$token'
+      fullPath: '/download/$token'
+      preLoaderRoute: typeof DownloadTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/mercadopago-webhook': {
+      id: '/api/public/mercadopago-webhook'
+      path: '/api/public/mercadopago-webhook'
+      fullPath: '/api/public/mercadopago-webhook'
+      preLoaderRoute: typeof ApiPublicMercadopagoWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/_admin/admin/': {
+      id: '/_authenticated/_admin/admin/'
+      path: '/admin'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AuthenticatedAdminAdminIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/_admin/admin/auditoria': {
+      id: '/_authenticated/_admin/admin/auditoria'
+      path: '/admin/auditoria'
+      fullPath: '/admin/auditoria'
+      preLoaderRoute: typeof AuthenticatedAdminAdminAuditoriaRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/_admin/admin/clientes': {
+      id: '/_authenticated/_admin/admin/clientes'
+      path: '/admin/clientes'
+      fullPath: '/admin/clientes'
+      preLoaderRoute: typeof AuthenticatedAdminAdminClientesRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/_admin/admin/downloads': {
+      id: '/_authenticated/_admin/admin/downloads'
+      path: '/admin/downloads'
+      fullPath: '/admin/downloads'
+      preLoaderRoute: typeof AuthenticatedAdminAdminDownloadsRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/_admin/admin/pedidos': {
+      id: '/_authenticated/_admin/admin/pedidos'
+      path: '/admin/pedidos'
+      fullPath: '/admin/pedidos'
+      preLoaderRoute: typeof AuthenticatedAdminAdminPedidosRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/_admin/admin/produto': {
+      id: '/_authenticated/_admin/admin/produto'
+      path: '/admin/produto'
+      fullPath: '/admin/produto'
+      preLoaderRoute: typeof AuthenticatedAdminAdminProdutoRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/_admin/admin/versoes': {
+      id: '/_authenticated/_admin/admin/versoes'
+      path: '/admin/versoes'
+      fullPath: '/admin/versoes'
+      preLoaderRoute: typeof AuthenticatedAdminAdminVersoesRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/api/public/download/$token': {
+      id: '/api/public/download/$token'
+      path: '/api/public/download/$token'
+      fullPath: '/api/public/download/$token'
+      preLoaderRoute: typeof ApiPublicDownloadTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/_admin/admin/pedidos/$orderId': {
+      id: '/_authenticated/_admin/admin/pedidos/$orderId'
+      path: '/$orderId'
+      fullPath: '/admin/pedidos/$orderId'
+      preLoaderRoute: typeof AuthenticatedAdminAdminPedidosOrderIdRouteImport
+      parentRoute: typeof AuthenticatedAdminAdminPedidosRoute
+    }
   }
 }
 
+interface AuthenticatedAdminAdminPedidosRouteChildren {
+  AuthenticatedAdminAdminPedidosOrderIdRoute: typeof AuthenticatedAdminAdminPedidosOrderIdRoute
+}
+
+const AuthenticatedAdminAdminPedidosRouteChildren: AuthenticatedAdminAdminPedidosRouteChildren =
+  {
+    AuthenticatedAdminAdminPedidosOrderIdRoute:
+      AuthenticatedAdminAdminPedidosOrderIdRoute,
+  }
+
+const AuthenticatedAdminAdminPedidosRouteWithChildren =
+  AuthenticatedAdminAdminPedidosRoute._addFileChildren(
+    AuthenticatedAdminAdminPedidosRouteChildren,
+  )
+
+interface AuthenticatedAdminRouteRouteChildren {
+  AuthenticatedAdminAdminAuditoriaRoute: typeof AuthenticatedAdminAdminAuditoriaRoute
+  AuthenticatedAdminAdminClientesRoute: typeof AuthenticatedAdminAdminClientesRoute
+  AuthenticatedAdminAdminDownloadsRoute: typeof AuthenticatedAdminAdminDownloadsRoute
+  AuthenticatedAdminAdminPedidosRoute: typeof AuthenticatedAdminAdminPedidosRouteWithChildren
+  AuthenticatedAdminAdminProdutoRoute: typeof AuthenticatedAdminAdminProdutoRoute
+  AuthenticatedAdminAdminVersoesRoute: typeof AuthenticatedAdminAdminVersoesRoute
+  AuthenticatedAdminAdminIndexRoute: typeof AuthenticatedAdminAdminIndexRoute
+}
+
+const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren =
+  {
+    AuthenticatedAdminAdminAuditoriaRoute:
+      AuthenticatedAdminAdminAuditoriaRoute,
+    AuthenticatedAdminAdminClientesRoute: AuthenticatedAdminAdminClientesRoute,
+    AuthenticatedAdminAdminDownloadsRoute:
+      AuthenticatedAdminAdminDownloadsRoute,
+    AuthenticatedAdminAdminPedidosRoute:
+      AuthenticatedAdminAdminPedidosRouteWithChildren,
+    AuthenticatedAdminAdminProdutoRoute: AuthenticatedAdminAdminProdutoRoute,
+    AuthenticatedAdminAdminVersoesRoute: AuthenticatedAdminAdminVersoesRoute,
+    AuthenticatedAdminAdminIndexRoute: AuthenticatedAdminAdminIndexRoute,
+  }
+
+const AuthenticatedAdminRouteRouteWithChildren =
+  AuthenticatedAdminRouteRoute._addFileChildren(
+    AuthenticatedAdminRouteRouteChildren,
+  )
+
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAdminRouteRoute: typeof AuthenticatedAdminRouteRouteWithChildren
+}
+
+const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAdminRouteRoute: AuthenticatedAdminRouteRouteWithChildren,
+}
+
+const AuthenticatedRouteRouteWithChildren =
+  AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  ComprarRoute: ComprarRoute,
+  AdminLoginRoute: AdminLoginRoute,
+  AdminResetPasswordRoute: AdminResetPasswordRoute,
+  CompraRetornoRoute: CompraRetornoRoute,
+  DownloadTokenRoute: DownloadTokenRoute,
+  ApiPublicMercadopagoWebhookRoute: ApiPublicMercadopagoWebhookRoute,
+  ApiPublicDownloadTokenRoute: ApiPublicDownloadTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

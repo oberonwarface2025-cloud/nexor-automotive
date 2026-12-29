@@ -30,5 +30,6 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Project architecture
-- Use TanStack Start with the home experience in `src/routes/index.tsx`; this project presents Nexor Launcher as a frontend-only product site.
+- Use TanStack Start with the home experience in `src/routes/index.tsx`; preserve the existing Nexor Launcher presentation and demo.
+- Keep commerce and admin server logic in `src/lib/*.functions.ts` and `src/lib/*.server.ts`; external callbacks and private downloads belong under `src/routes/api/public/`.
 - Define shared visual tokens and responsive presentation in `src/styles.css` to keep the product identity consistent.
