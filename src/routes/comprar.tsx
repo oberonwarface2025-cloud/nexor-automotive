@@ -195,7 +195,7 @@ function PurchasePage() {
             </div>
             {busy && <p className="mt-4 text-center text-xs text-white/45">Preparando pagamento seguro...</p>}
             {error && <div role="alert" className="mt-4 rounded-lg border border-red-400/20 bg-red-400/[0.06] p-3 text-xs leading-5 text-red-100">{error}</div>}
-            {checkout?.method === "pix" && <div className="mt-5 rounded-xl border border-white/10 bg-black/20 p-4">
+            {checkout?.method === "pix" && (!orderStatus || orderStatus.status === "pending") && !orderStatus.approved && <div className="mt-5 rounded-xl border border-white/10 bg-black/20 p-4">
               <h3 className="text-sm font-medium">Pague com Pix</h3>
               {checkout.qr_code_base64 && <img src={`data:image/png;base64,${checkout.qr_code_base64}`} alt="QR Code Pix" className="mx-auto my-4 h-48 w-48 rounded-lg bg-white p-2" />}
               {checkout.qr_code || checkout.qr_code_base64 ? <p className="text-center text-xs text-white/45">Abra o aplicativo do seu banco e escaneie o QR Code.</p> : <div className="mt-4 rounded-lg border border-amber-300/20 bg-amber-300/[0.06] p-3 text-center text-xs leading-5 text-amber-100">O Mercado Pago ainda não disponibilizou a imagem do QR Code. Atualize os dados deste mesmo Pix; não é necessário gerar outra cobrança.</div>}
