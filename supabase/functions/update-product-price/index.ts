@@ -1,11 +1,12 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsFor = (req: Request) => {
-  const origin = req.headers.get("origin") ?? "";
-  const allowed = new Set(["https://nexorlauncher.lovable.app", Deno.env.get("APP_URL") ?? ""]);
-  const allowOrigin = allowed.has(origin) ? origin : (Deno.env.get("APP_URL") ?? "https://nexorlauncher.lovable.app");
+  // The endpoint is protected by an authenticated admin JWT; reflect the
+  // requesting website origin so custom domains and Lovable preview domains
+  // can complete the browser preflight request.
+  const origin = req.headers.get("origin") ?? "https://nexorlauncher.lovable.app";
   return {
-    "Access-Control-Allow-Origin": allowOrigin,
+    "Access-Control-Allow-Origin": origin,
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Vary": "Origin",
