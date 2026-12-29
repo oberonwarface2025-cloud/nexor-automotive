@@ -9,8 +9,8 @@ export const getRouter = () => {
   const router = createRouter({
     routeTree,
     context: { queryClient },
-    // Do not restore a previous scroll position when the site is opened or reloaded.
-    scrollRestoration: false,
+    scrollRestoration: true,
+    // Lets Query own freshness; set caching defaults on the QueryClient, not the router.
     defaultPreloadStaleTime: 0,
   });
 
