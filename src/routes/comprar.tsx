@@ -65,6 +65,29 @@ function PurchasePage() {
     }
   }, []);
 
+  const restorePixCheckout = useCallback(async (id: string, token: string) => {
+    try {
+      // A URL do pedido só carrega order_id/access_token. Após atualizar ou reabrir
+      // a página, recuperamos o QR do pagamento já criado; nunca criamos outra cobrança.
+      const { data, error: invokeError } = await paymentsSupabase.functions.invoke("create-checkout", {
+        body: { action: "refresh_pix", order_id: id, access_token: token },
+      });
+
+      if (invokeError || data?.error) {
+        console.warn("Nexor: não foi possível recuperar os dados do Pix existente.", {
+          message: invokeError?.message || data?.error || "Falha temporária",
+        });
+        return;
+      }
+
+      if (data?.method === "pix") {
+        setCheckout(data as Checkout);
+      }
+    } catch (cause) {
+      console.warn("Nexor: falha ao recuperar o QR Code do pedido existente.", cause);
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
     paymentsSupabase.functions.invoke("create-checkout", { method: "GET" })
@@ -83,9 +106,10 @@ function PurchasePage() {
     if (id && token) {
       setOrderId(id); setAccessToken(token);
       void checkOrder(id, token);
+      void restorePixCheckout(id, token);
     }
     return () => { active = false; };
-  }, [checkOrder]);
+  }, [checkOrder, restorePixCheckout]);
 
   useEffect(() => {
     const terminal = ["rejected", "cancelled", "refunded", "chargeback"];
