@@ -45,8 +45,14 @@ function PurchasePage() {
 
   useEffect(() => {
     let active = true;
-    supabase.from("products").select("name,description,price_cents,currency,active").eq("slug", "nexor-launcher").eq("active", true).maybeSingle()
-      .then(({ data }) => { if (active) setProduct(data); })
+    paymentsSupabase.functions.invoke("create-checkout", { method: "GET" })
+      .then(({ data, error: loadError }) => {
+        if (loadError) throw loadError;
+        if (active && data?.product) setProduct(data.product as PublicProduct);
+      })
+      .catch((cause) => {
+        if (active) setError(cause instanceof Error ? cause.message : "Não foi possível carregar o preço.");
+      })
       .finally(() => { if (active) setLoading(false); });
     const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
     const id = params.get("order_id") ?? "";
