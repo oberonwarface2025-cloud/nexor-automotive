@@ -178,6 +178,8 @@ Deno.serve(async (req) => {
     }
 
     let paymentMessage: string | null = null;
+    let paymentLiveMode: boolean | null = null;
+    let paymentStatusDetail: string | null = null;
 
     // Only pending orders are reconciled automatically. Approved orders remain approved;
     // refunds and chargebacks are handled by the signed Mercado Pago webhook.
@@ -213,6 +215,8 @@ Deno.serve(async (req) => {
           lookup_http_status: lookup.lookupStatus,
         });
       } else {
+        paymentLiveMode = typeof payment.live_mode === "boolean" ? payment.live_mode : null;
+        paymentStatusDetail = String(payment.status_detail ?? "").slice(0, 120) || null;
         const paymentAmountCents = Math.round(Number(payment.transaction_amount ?? 0) * 100);
         const orderAmountCents = Number(order.amount_cents);
         const paymentCurrency = String(payment.currency_id ?? "").toUpperCase();
@@ -234,6 +238,26 @@ Deno.serve(async (req) => {
             payment_currency: paymentCurrency,
             order_currency: orderCurrency,
           });
+        } else if (paymentLiveMode === false) {
+          // Test-mode payments cannot represent a real Pix receipt. Never release the
+          // production APK from a payment created with test credentials.
+          paymentMessage = "Esta cobrança foi criada no ambiente de testes do Mercado Pago. O Pix de teste não é liquidado por um banco real. Para receber Pix de verdade, é necessário usar o Access Token de produção.";
+          console.warn("order-access: cobrança em ambiente de testes; download oficial bloqueado", {
+            order_id: order.id,
+            payment_id: String(payment.id ?? ""),
+            status: String(payment.status ?? "pending"),
+            status_detail: paymentStatusDetail,
+          });
+          if (payment.id) {
+            const { error: saveIdError } = await db
+              .from("orders")
+              .update({
+                mp_payment_id: String(payment.id),
+                status_detail: paymentStatusDetail,
+              })
+              .eq("id", order.id);
+            if (saveIdError) throw saveIdError;
+          }
         } else {
           const paymentStatus = String(payment.status ?? "pending");
           const nextStatus = statusMap[paymentStatus] ?? "pending";
@@ -242,7 +266,7 @@ Deno.serve(async (req) => {
           // Store the verified payment ID even when its current status is still pending.
           const patch: Record<string, unknown> = {
             mp_payment_id: paymentId || null,
-            status_detail: String(payment.status_detail ?? "").slice(0, 500) || null,
+            status_detail: paymentStatusDetail,
           };
 
           if (nextStatus !== "pending") {
@@ -289,7 +313,8 @@ Deno.serve(async (req) => {
         status: order.status,
         approved: false,
         payment_message: paymentMessage,
-        status_detail: order.status_detail ?? null,
+        status_detail: paymentStatusDetail ?? order.status_detail ?? null,
+        live_mode: paymentLiveMode,
         checked_at: new Date().toISOString(),
       });
     }
