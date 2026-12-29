@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, LockKeyhole, ShieldCheck, LoaderCircle, UserRound, Mail } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -13,7 +13,13 @@ export const Route = createFileRoute("/minha-nexor/acesso")({
   component: AccountAccess,
 });
 
+const ACCESS_SESSION_MARKER = "nexor.explicit-login-user";
+
 function AccountAccess() {
+  useEffect(() => {
+    // Qualquer visita ao formulário invalida a autorização temporária da área.
+    window.sessionStorage.removeItem(ACCESS_SESSION_MARKER);
+  }, []);
   const [mode, setMode] = useState<"login" | "register" | "reset">("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -44,7 +50,14 @@ function AccountAccess() {
       .maybeSingle();
 
     if (roleError) throw roleError;
-    window.location.assign(role ? "/nexor-central" : "/minha-nexor");
+    if (role) {
+      window.sessionStorage.removeItem(ACCESS_SESSION_MARKER);
+      window.location.assign("/nexor-central");
+      return;
+    }
+    // Só libera a área após autenticação explícita feita neste formulário.
+    window.sessionStorage.setItem(ACCESS_SESSION_MARKER, id);
+    window.location.assign("/minha-nexor/area");
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
