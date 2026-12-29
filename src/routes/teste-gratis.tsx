@@ -32,7 +32,7 @@ function TrialPage() {
         const row = data as unknown as TrialConfig | null;
         setConfig(row);
         if (row?.active && row.apk_path) {
-          const { data: urlData } = supabase.storage.from("nexor-trial-apk").getPublicUrl(row.apk_path);
+          const { data: urlData } = supabase.storage.from("nexor-trial-apk").getPublicUrl(row.apk_path, { download: row.file_name || true });
           setDownloadUrl(urlData.publicUrl);
         }
       })
@@ -53,7 +53,7 @@ function TrialPage() {
       if (insertError && insertError.code !== "23505") throw insertError;
       // The registration is valid even when the trial APK has not been published yet.
       if (config?.active && config.apk_path) {
-        const { data: urlData } = supabase.storage.from("nexor-trial-apk").getPublicUrl(config.apk_path);
+        const { data: urlData } = supabase.storage.from("nexor-trial-apk").getPublicUrl(config.apk_path, { download: config.file_name || true });
         setDownloadUrl(urlData.publicUrl);
       }
       setSuccess(true);
@@ -102,7 +102,7 @@ function TrialPage() {
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-300/10 text-emerald-200"><CheckCircle2 size={25}/></span>
             <h2 className="mt-5 text-xl font-medium">Cadastro concluído</h2>
             <p className="mt-2 text-xs leading-6 text-white/45">{downloadUrl ? "Seu cadastro foi confirmado e o download está liberado. O período de uma hora é controlado pelo aplicativo de teste." : "Seu cadastro foi confirmado. O link para baixar o APK será disponibilizado nesta página assim que o arquivo de teste for publicado."}</p>
-            {downloadUrl && <a href={downloadUrl} target="_blank" rel="noreferrer" className="mt-7 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-white px-5 py-3.5 text-sm font-semibold text-black">Baixar APK de teste <ArrowUpRight size={17}/></a>}
+            {downloadUrl && <a href={downloadUrl} download={config?.file_name || "Nexor-Launcher-Teste.apk"} className="mt-7 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-white px-5 py-3.5 text-sm font-semibold text-black">Baixar APK de teste <Download size={17}/></a>}
           </div> : <>
             <p className="text-[10px] tracking-[.2em] text-white/40">ACESSO DE TESTE</p>
             <h2 className="mt-3 text-2xl font-medium">Comece por aqui.</h2>
