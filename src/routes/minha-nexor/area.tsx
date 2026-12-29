@@ -3,6 +3,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { LogOut, UserRound, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
+const ACCESS_SESSION_MARKER = "nexor.explicit-login-user";
+
 const ADMIN_EMAIL = "weltomtavares01@gmail.com";
 
 export const Route = createFileRoute("/minha-nexor/area")({
