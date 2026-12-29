@@ -1,19 +1,207 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-const reply=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json"}});
-async function signatureOK(req:Request,id:string){const secret=Deno.env.get("MERCADOPAGO_WEBHOOK_SECRET");if(!secret)return true;const sig=req.headers.get("x-signature")??"",rid=req.headers.get("x-request-id")??"",parts=Object.fromEntries(sig.split(",").map(x=>{const [k,...v]=x.trim().split("=");return[k,v.join("=")];}));if(!parts.ts||!parts.v1)return false;const msg=`id:${id};request-id:${rid};ts:${parts.ts};`,key=await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]),bytes=new Uint8Array(await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(msg))),digest=[...bytes].map(x=>x.toString(16).padStart(2,"0")).join("");return digest.length===parts.v1.length&&[...digest].every((x,i)=>x===parts.v1[i]);}
-Deno.serve(async req=>{
- if(req.method!=="POST")return reply({error:"Método não permitido."},405);
- try{
-  const url=Deno.env.get("SUPABASE_URL")!,key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,token=Deno.env.get("MERCADOPAGO_ACCESS_TOKEN");if(!token)return reply({error:"MP não configurado"},503);
-  const body=await req.json().catch(()=>({})),id=String(body?.data?.id??body?.id??new URL(req.url).searchParams.get("data.id")??"");if(!/^\d+$/.test(id))return reply({received:true});
-  if(!await signatureOK(req,id))return reply({error:"Assinatura inválida"},401);
-  const res=await fetch(`https://api.mercadopago.com/v1/payments/${id}`,{headers:{Authorization:`Bearer ${token}`}});if(!res.ok)return reply({error:"Falha ao consultar pagamento"},502);const payment=await res.json(),orderId=String(payment.external_reference??"");if(!orderId)return reply({received:true});
-  const db=createClient(url,key,{auth:{persistSession:false}}),{data:o}=await db.from("orders").select("id,amount_cents,currency,status").eq("id",orderId).maybeSingle();if(!o)return reply({received:true});
-  if(Math.round(Number(payment.transaction_amount??0)*100)!==o.amount_cents||payment.currency_id!==o.currency){await db.from("payment_events").upsert({event_key:`mp-payment:${id}:amount-mismatch`,order_id:o.id,mp_payment_id:id,status:String(payment.status??""),processing_status:"rejected",error_message:"Valor/moeda divergente",processed_at:new Date().toISOString()},{onConflict:"event_key",ignoreDuplicates:true});return reply({error:"Valor divergente"},409);}
-  const status=String(payment.status??"pending"),eventKey=`mp-payment:${id}:${status}`;
-  await db.from("payment_events").upsert({event_key:eventKey,order_id:o.id,mp_payment_id:id,status,processing_status:"processed",processed_at:new Date().toISOString()},{onConflict:"event_key",ignoreDuplicates:true});
-  const map:Record<string,string>={approved:"approved",rejected:"rejected",cancelled:"cancelled",refunded:"refunded",charged_back:"chargeback"},next=map[status]??"pending";
-  if(o.status!=="approved"||next==="refunded"||next==="chargeback"){const patch:Record<string,unknown>={status:next,status_detail:String(payment.status_detail??"").slice(0,500)||null,mp_payment_id:id};if(next==="approved")patch.paid_at=payment.date_approved??new Date().toISOString();const {error}=await db.from("orders").update(patch).eq("id",o.id);if(error)throw error;}
-  return reply({received:true});
- }catch(e){console.error("mp-webhook",e);return reply({error:"Falha ao processar webhook"},500);}
+
+const reply = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+
+function getNotificationPaymentId(body: Record<string, any>, url: URL) {
+  const queryId =
+    url.searchParams.get("data.id") ??
+    url.searchParams.get("id") ??
+    "";
+  const bodyId = body?.data?.id ?? body?.id ?? "";
+  const resource = String(body?.resource ?? "");
+  const resourceId = resource.match(/\/payments\/(\d+)/)?.[1] ?? "";
+  const candidate = String(bodyId || queryId || resourceId || "").trim();
+  return /^\d+$/.test(candidate) ? candidate : "";
+}
+
+async function signatureOK(req: Request, paymentId: string) {
+  const secret = Deno.env.get("MERCADOPAGO_WEBHOOK_SECRET");
+  if (!secret) return true;
+
+  const signature = req.headers.get("x-signature") ?? "";
+  const requestId = req.headers.get("x-request-id") ?? "";
+  const parts = Object.fromEntries(
+    signature.split(",").map((part) => {
+      const [key, ...value] = part.trim().split("=");
+      return [key, value.join("=")];
+    }),
+  );
+
+  if (!parts.ts || !parts.v1 || !requestId) return false;
+
+  const manifest =
+    "id:" + paymentId +
+    ";request-id:" + requestId +
+    ";ts:" + parts.ts +
+    ";";
+
+  const cryptoKey = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+
+  const bytes = new Uint8Array(
+    await crypto.subtle.sign("HMAC", cryptoKey, new TextEncoder().encode(manifest)),
+  );
+
+  const digest = [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  if (digest.length !== String(parts.v1).length) return false;
+
+  let difference = 0;
+  for (let index = 0; index < digest.length; index += 1) {
+    difference |= digest.charCodeAt(index) ^ String(parts.v1).charCodeAt(index);
+  }
+  return difference === 0;
+}
+
+const statusMap: Record<string, string> = {
+  approved: "approved",
+  rejected: "rejected",
+  cancelled: "cancelled",
+  refunded: "refunded",
+  charged_back: "chargeback",
+};
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok");
+  if (req.method !== "POST") return reply({ error: "Método não permitido." }, 405);
+
+  try {
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const mpToken = Deno.env.get("MERCADOPAGO_ACCESS_TOKEN");
+
+    if (!supabaseUrl || !serviceKey || !mpToken) {
+      console.error("mp-webhook: configuração do servidor incompleta.");
+      return reply({ error: "Integração não configurada." }, 503);
+    }
+
+    const url = new URL(req.url);
+    const body = await req.json().catch(() => ({}));
+    const notificationType = String(body?.type ?? body?.topic ?? url.searchParams.get("type") ?? url.searchParams.get("topic") ?? "");
+    const paymentId = getNotificationPaymentId(body, url);
+
+    // Ignora notificações que não são de pagamentos; o Mercado Pago recebe confirmação HTTP.
+    if (notificationType && notificationType !== "payment") {
+      return reply({ received: true, ignored: true });
+    }
+    if (!paymentId) return reply({ received: true, ignored: true });
+
+    if (!await signatureOK(req, paymentId)) {
+      console.error("mp-webhook: assinatura inválida.", { payment_id: paymentId });
+      return reply({ error: "Assinatura inválida." }, 401);
+    }
+
+    const response = await fetch(
+      "https://api.mercadopago.com/v1/payments/" + encodeURIComponent(paymentId),
+      { headers: { Authorization: "Bearer " + mpToken } },
+    );
+
+    if (!response.ok) {
+      console.error("mp-webhook: falha temporária ao consultar pagamento.", {
+        payment_id: paymentId,
+        status: response.status,
+      });
+      return reply({ error: "Não foi possível consultar o pagamento." }, 502);
+    }
+
+    const payment = await response.json();
+    const orderId = String(payment.external_reference ?? "");
+    if (!orderId) return reply({ received: true, ignored: true });
+
+    const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
+    const { data: order, error: orderError } = await db
+      .from("orders")
+      .select("id,amount_cents,currency,status")
+      .eq("id", orderId)
+      .maybeSingle();
+
+    if (orderError) throw orderError;
+    if (!order) return reply({ received: true, ignored: true });
+
+    const amountMatches =
+      Math.round(Number(payment.transaction_amount ?? 0) * 100) === order.amount_cents;
+    const currencyMatches = String(payment.currency_id ?? "") === String(order.currency);
+
+    if (!amountMatches || !currencyMatches) {
+      const { error: eventError } = await db.from("payment_events").upsert({
+        event_key: "mp-payment:" + paymentId + ":amount-mismatch",
+        order_id: order.id,
+        mp_payment_id: paymentId,
+        status: String(payment.status ?? ""),
+        processing_status: "rejected",
+        error_message: "Valor ou moeda divergente.",
+        processed_at: new Date().toISOString(),
+      }, { onConflict: "event_key", ignoreDuplicates: true });
+
+      if (eventError) throw eventError;
+      console.error("mp-webhook: valor ou moeda divergente.", {
+        order_id: order.id,
+        payment_id: paymentId,
+      });
+      return reply({ received: true, rejected: true }, 200);
+    }
+
+    const paymentStatus = String(payment.status ?? "pending");
+    const nextStatus = statusMap[paymentStatus] ?? "pending";
+    const eventKey = "mp-payment:" + paymentId + ":" + paymentStatus;
+
+    const { error: eventError } = await db.from("payment_events").upsert({
+      event_key: eventKey,
+      order_id: order.id,
+      mp_payment_id: paymentId,
+      status: paymentStatus,
+      processing_status: "processed",
+      processed_at: new Date().toISOString(),
+    }, { onConflict: "event_key", ignoreDuplicates: true });
+
+    if (eventError) throw eventError;
+
+    // Protege contra notificações atrasadas: approved não volta para pending/rejected,
+    // e estados de estorno/chargeback nunca voltam a liberar o produto.
+    const terminal = ["refunded", "chargeback"];
+    const shouldUpdate =
+      !terminal.includes(String(order.status)) &&
+      (order.status !== "approved" || terminal.includes(nextStatus)) &&
+      nextStatus !== "pending";
+
+    if (shouldUpdate) {
+      const patch: Record<string, unknown> = {
+        status: nextStatus,
+        status_detail: String(payment.status_detail ?? "").slice(0, 500) || null,
+        mp_payment_id: paymentId,
+      };
+
+      if (nextStatus === "approved") {
+        patch.paid_at = payment.date_approved ?? new Date().toISOString();
+      }
+
+      const { error: updateError } = await db
+        .from("orders")
+        .update(patch)
+        .eq("id", order.id);
+
+      if (updateError) throw updateError;
+    } else if (!order.mp_payment_id) {
+      const { error: saveIdError } = await db
+        .from("orders")
+        .update({ mp_payment_id: paymentId })
+        .eq("id", order.id);
+      if (saveIdError) throw saveIdError;
+    }
+
+    return reply({ received: true, status: nextStatus });
+  } catch (error) {
+    console.error("mp-webhook: falha ao processar notificação.", {
+      message: error instanceof Error ? error.message : "unknown",
+    });
+    return reply({ error: "Falha ao processar notificação." }, 500);
+  }
 });
