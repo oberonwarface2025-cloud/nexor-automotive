@@ -3,18 +3,26 @@ const corsFor = (req: Request) => {
   const origin = req.headers.get("origin") ?? "";
   const allowed = new Set(["https://nexorlauncher.lovable.app", Deno.env.get("APP_URL") ?? ""]);
   const allowOrigin = allowed.has(origin) ? origin : (Deno.env.get("APP_URL") ?? "https://nexorlauncher.lovable.app");
-  return { "Access-Control-Allow-Origin": allowOrigin, "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-api-version", "Access-Control-Allow-Methods": "POST, OPTIONS", "Vary": "Origin" };
+  return { "Access-Control-Allow-Origin": allowOrigin, "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-api-version", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Vary": "Origin" };
 };
 const reply=(req:Request,data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{...corsFor(req),"Content-Type":"application/json"}});
 const hash=async(s:string)=>{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");};
 Deno.serve(async req=>{
- if(req.method==="OPTIONS")return new Response("ok",{headers:corsFor(req)}); if(req.method!=="POST")return reply(req,{error:"Método não permitido."},405);
+ if(req.method==="OPTIONS")return new Response("ok",{headers:corsFor(req)});
  try{
-  const url=Deno.env.get("SUPABASE_URL"), key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"), token=Deno.env.get("MERCADOPAGO_ACCESS_TOKEN");
-  if(!url||!key||!token)return reply(req,{error:"Integração de pagamentos não configurada no servidor."},503);
+  const url=Deno.env.get("SUPABASE_URL"), key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if(!url||!key)return reply(req,{error:"Banco de pagamentos não configurado no servidor."},503);
+  const db=createClient(url,key,{auth:{persistSession:false}});
+  if(req.method==="GET"){
+   const {data:p,error:pe}=await db.from("products").select("name,description,price_cents,currency,active").eq("slug","nexor-launcher").eq("active",true).single();
+   if(pe||!p)return reply(req,{error:"Produto indisponível para compra."},404);
+   return reply(req,{product:p});
+  }
+  if(req.method!=="POST")return reply(req,{error:"Método não permitido."},405);
+  const token=Deno.env.get("MERCADOPAGO_ACCESS_TOKEN");
+  if(!token)return reply(req,{error:"Integração de pagamentos não configurada no servidor."},503);
   const body=await req.json(), email=String(body.email??"").trim().toLowerCase(), method=body.method;
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!["pix","card"].includes(method))return reply(req,{error:"Informe e-mail válido e forma de pagamento."},400);
-  const db=createClient(url,key,{auth:{persistSession:false}});
   const {data:p,error:pe}=await db.from("products").select("id,name,description,price_cents,currency,active,current_version_id").eq("slug","nexor-launcher").eq("active",true).single();
   if(pe||!p?.current_version_id||!p.price_cents||p.price_cents<1)return reply(req,{error:"Produto indisponível para compra."},409);
   const {data:c,error:ce}=await db.from("customers").upsert({email},{onConflict:"email"}).select("id").single();if(ce||!c)throw new Error("Falha ao registrar comprador.");
