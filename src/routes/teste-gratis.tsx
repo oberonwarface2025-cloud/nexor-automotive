@@ -103,6 +103,12 @@ function TrialPage() {
             <h2 className="mt-5 text-xl font-medium">Cadastro concluído</h2>
             <p className="mt-2 text-xs leading-6 text-white/45">{downloadUrl ? "Seu cadastro foi confirmado e o download está liberado. O período de uma hora é controlado pelo aplicativo de teste." : "Seu cadastro foi confirmado. O link para baixar o APK será disponibilizado nesta página assim que o arquivo de teste for publicado."}</p>
             {downloadUrl && <a href={downloadUrl} download={config?.file_name || "Nexor-Launcher-Teste.apk"} className="mt-7 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-white px-5 py-3.5 text-sm font-semibold text-black">Baixar APK de teste <Download size={17}/></a>}
+            <div className="mt-5 rounded-lg border border-amber-300/20 bg-amber-300/[0.06] p-4 text-left">
+              <p className="text-[10px] font-semibold tracking-[.16em] text-amber-200/80">SENHA DE ACESSO AO TESTE</p>
+              <p className="mt-2 text-sm text-white/70">Após instalar e abrir o Nexor Launcher, informe a senha:</p>
+              <p className="mt-2 select-all text-2xl font-semibold tracking-[.18em] text-white">123456</p>
+              <p className="mt-2 text-[10px] leading-5 text-white/40">Esta senha libera o período de teste de uma hora.</p>
+            </div>
           </div> : <>
             <p className="text-[10px] tracking-[.2em] text-white/40">ACESSO DE TESTE</p>
             <h2 className="mt-3 text-2xl font-medium">Comece por aqui.</h2>
