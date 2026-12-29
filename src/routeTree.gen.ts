@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ComprarRouteImport } from './routes/comprar'
+import { Route as TesteGratisRouteImport } from './routes/teste-gratis'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminLoginRouteImport } from './routes/admin/login'
 
@@ -22,6 +23,11 @@ const IndexRoute = IndexRouteImport.update({
 const ComprarRoute = ComprarRouteImport.update({
   id: '/comprar',
   path: '/comprar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TesteGratisRoute = TesteGratisRouteImport.update({
+  id: '/teste-gratis',
+  path: '/teste-gratis',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
@@ -38,6 +44,9 @@ const AdminLoginRoute = AdminLoginRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/comprar': typeof ComprarRoute
+  '/teste-gratis': typeof TesteGratisRoute
+  '/teste-gratis': typeof TesteGratisRoute
+  '/teste-gratis': typeof TesteGratisRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/': typeof AdminIndexRoute
 }
@@ -56,15 +65,16 @@ export interface FileRoutesById {
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/comprar' | '/admin/login' | '/admin/'
+  fullPaths: '/' | '/comprar' | '/teste-gratis' | '/admin/login' | '/admin/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/comprar' | '/admin/login' | '/admin'
-  id: '__root__' | '/' | '/comprar' | '/admin/login' | '/admin/'
+  to: '/' | '/comprar' | '/teste-gratis' | '/admin/login' | '/admin'
+  id: '__root__' | '/' | '/comprar' | '/teste-gratis' | '/admin/login' | '/admin/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ComprarRoute: typeof ComprarRoute
+  TesteGratisRoute: typeof TesteGratisRoute
   AdminLoginRoute: typeof AdminLoginRoute
   AdminIndexRoute: typeof AdminIndexRoute
 }
@@ -83,6 +93,13 @@ declare module '@tanstack/react-router' {
       path: '/comprar'
       fullPath: '/comprar'
       preLoaderRoute: typeof ComprarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/teste-gratis': {
+      id: '/teste-gratis'
+      path: '/teste-gratis'
+      fullPath: '/teste-gratis'
+      preLoaderRoute: typeof TesteGratisRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/': {
@@ -105,6 +122,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ComprarRoute: ComprarRoute,
+  TesteGratisRoute: TesteGratisRoute,
   AdminLoginRoute: AdminLoginRoute,
   AdminIndexRoute: AdminIndexRoute,
 }
