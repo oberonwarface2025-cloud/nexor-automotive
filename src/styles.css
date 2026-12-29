@@ -133,7 +133,7 @@
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; animation: none !important; } }
 
 /* Landing page polish: clearer purchase path and more comfortable browsing */
-.site-header { position: sticky; top: 0; z-index: 20; background: color-mix(in oklch, var(--background) 88%, transparent); backdrop-filter: blur(18px); }
+.site-header { position: relative; z-index: 20; background: var(--background); }
 .header-inner { padding-inline: 4px; }
 .header-cta { background: var(--primary); color: var(--primary-foreground); border-color: transparent; font-weight: 650; }
 .header-cta:hover { background: var(--foreground); color: var(--background); }
