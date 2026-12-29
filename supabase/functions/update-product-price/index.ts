@@ -19,19 +19,23 @@ const reply = (req: Request, data: unknown, status = 200) =>
     headers: { ...corsFor(req), "Content-Type": "application/json" },
   });
 
-async function isAuthorizedAdmin(req: Request): Promise<boolean> {
+async function isAuthorizedAdmin(req: Request): Promise<{ ok: boolean; reason?: string }> {
   const authorization = req.headers.get("authorization") ?? "";
   const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
   const lovableUrl = Deno.env.get("LOVABLE_SUPABASE_URL");
   const lovableKey = Deno.env.get("LOVABLE_SUPABASE_PUBLISHABLE_KEY");
-  if (!token || !lovableUrl || !lovableKey) return false;
+  if (!token) return { ok: false, reason: "Sessão não enviada pelo site." };
+  if (!lovableUrl || !lovableKey) return { ok: false, reason: "Configuração de autenticação ausente no servidor." };
 
   const userResponse = await fetch(`${lovableUrl}/auth/v1/user`, {
     headers: { apikey: lovableKey, Authorization: `Bearer ${token}` },
   });
-  if (!userResponse.ok) return false;
+  if (!userResponse.ok) return { ok: false, reason: `Sessão recusada pelo sistema de login (HTTP ${userResponse.status}).` };
   const user = await userResponse.json();
-  if (!user?.id || String(user.email ?? "").toLowerCase() !== "weltomtavares01@gmail.com") return false;
+  if (!user?.id) return { ok: false, reason: "O login não retornou um usuário válido." };
+  if (String(user.email ?? "").toLowerCase() !== "weltomtavares01@gmail.com") {
+    return { ok: false, reason: "O e-mail da sessão não é o e-mail administrativo autorizado." };
+  }
 
   const roleUrl = new URL(`${lovableUrl}/rest/v1/user_roles`);
   roleUrl.searchParams.set("select", "user_id");
@@ -41,9 +45,12 @@ async function isAuthorizedAdmin(req: Request): Promise<boolean> {
   const roleResponse = await fetch(roleUrl, {
     headers: { apikey: lovableKey, Authorization: `Bearer ${token}` },
   });
-  if (!roleResponse.ok) return false;
+  if (!roleResponse.ok) return { ok: false, reason: `Não foi possível confirmar a permissão de administrador (HTTP ${roleResponse.status}).` };
   const roles = await roleResponse.json();
-  return Array.isArray(roles) && roles.length === 1;
+  if (!Array.isArray(roles) || roles.length !== 1) {
+    return { ok: false, reason: "A conta está logada, mas não possui a função admin na tabela user_roles." };
+  }
+  return { ok: true };
 }
 
 Deno.serve(async (req) => {
@@ -51,7 +58,11 @@ Deno.serve(async (req) => {
   if (!["GET", "POST"].includes(req.method)) return reply(req, { error: "Método não permitido." }, 405);
 
   try {
-    if (!await isAuthorizedAdmin(req)) return reply(req, { error: "Acesso administrativo não autorizado." }, 401);
+    const authorization = await isAuthorizedAdmin(req);
+    if (!authorization.ok) {
+      console.warn("update-product-price authorization:", authorization.reason);
+      return reply(req, { error: "Acesso administrativo não autorizado.", detail: authorization.reason }, 401);
+    }
 
     const url = Deno.env.get("SUPABASE_URL");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
