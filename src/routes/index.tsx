@@ -55,6 +55,7 @@ function LauncherPreview({ theme }: { theme: string }) {
 }
 
 function Index() {
+  const [infoOpen, setInfoOpen] = useState(false);
   const [theme, setTheme] = useState("mint");
   const [menuOpen, setMenuOpen] = useState(false);
   const navLinks = [{ label: "O launcher", href: "#launcher" }, { label: "Recursos", href: "#recursos" }, { label: "Seu estilo", href: "#personalizacao" }, { label: "Comprar", href: "/comprar" }];
