@@ -57,8 +57,24 @@ function TrialPage() {
         setDownloadUrl(urlData.publicUrl);
       }
       setSuccess(true);
-    } catch {
-      setError("Não foi possível concluir o cadastro. Confira os dados e tente novamente.");
+    } catch (cause) {
+      const dbError = cause && typeof cause === "object"
+        ? cause as { code?: string; message?: string }
+        : {};
+      const dbMessage = (dbError.message ?? "").toLowerCase();
+
+      // Registrar o motivo no console facilita o diagnóstico sem expor detalhes técnicos ao visitante.
+      console.error("[Nexor] Falha ao registrar teste grátis:", cause);
+
+      if (dbError.code === "42P01" || dbError.code === "PGRST205" || dbMessage.includes("trial_leads")) {
+        setError("O cadastro do teste grátis ainda não está configurado no banco de dados. A equipe Nexor precisa concluir essa configuração antes de receber novas inscrições.");
+      } else if (dbError.code === "42501" || dbMessage.includes("row-level security") || dbMessage.includes("permission denied")) {
+        setError("O banco de dados ainda não autorizou o cadastro público do teste grátis. A configuração de acesso precisa ser corrigida.");
+      } else if (dbMessage.includes("failed to fetch") || dbMessage.includes("network")) {
+        setError("Não foi possível conectar ao serviço de cadastro. Verifique sua conexão e tente novamente.");
+      } else {
+        setError("Não foi possível concluir o cadastro. Confira os dados e tente novamente.");
+      }
     } finally {
       setBusy(false);
     }
