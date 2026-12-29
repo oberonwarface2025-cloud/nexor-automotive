@@ -1,11 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const reply = (req: Request, data: unknown, status = 200) =>
-  new Response(JSON.stringify(data), {
-    status,
-    headers: { ...corsFor(req), "Content-Type": "application/json" },
-  });
-
 const corsFor = (req: Request) => {
   const origin = req.headers.get("origin") ?? "";
   const allowed = new Set([
@@ -15,6 +9,7 @@ const corsFor = (req: Request) => {
   const allowOrigin = allowed.has(origin)
     ? origin
     : (Deno.env.get("APP_URL") ?? "https://nexorlauncher.lovable.app");
+
   return {
     "Access-Control-Allow-Origin": allowOrigin,
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-api-version",
@@ -22,6 +17,12 @@ const corsFor = (req: Request) => {
     "Vary": "Origin",
   };
 };
+
+const reply = (req: Request, data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { ...corsFor(req), "Content-Type": "application/json" },
+  });
 
 const hash = async (value: string) => {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
@@ -36,39 +37,93 @@ const statusMap: Record<string, string> = {
   charged_back: "chargeback",
 };
 
-async function findMercadoPagoPayment(token: string, order: {
-  id: string;
-  mp_payment_id: string | null;
-}) {
-  // Primeiro tenta consultar pelo ID salvo no pedido.
-  if (order.mp_payment_id) {
-    const response = await fetch(
-      `https://api.mercadopago.com/v1/payments/${encodeURIComponent(order.mp_payment_id)}`,
-      { headers: { Authorization: `Bearer ${token}` } },
-    );
-    if (response.ok) return await response.json();
+type MercadoPagoPayment = {
+  id?: string | number;
+  status?: string;
+  status_detail?: string;
+  external_reference?: string;
+  transaction_amount?: number | string;
+  currency_id?: string;
+  date_approved?: string | null;
+  [key: string]: unknown;
+};
+
+async function requestMercadoPago(url: string, token: string) {
+  let lastStatus = 0;
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const response = await fetch(url, {
+      headers: {
+        Authorization: "Bearer " + token,
+        Accept: "application/json",
+      },
+    });
+
+    lastStatus = response.status;
+    const payload = await response.json().catch(() => ({}));
+
+    if (response.ok) {
+      return { payment: payload as MercadoPagoPayment, httpStatus: response.status };
+    }
+
+    // 404: payment not found by ID; 429/5xx: transient, retry and then search by reference.
+    if (response.status === 404 || (response.status < 500 && response.status !== 429)) {
+      break;
+    }
+    if (attempt < 2) {
+      await new Promise((resolve) => setTimeout(resolve, 400 * (attempt + 1)));
+    }
   }
 
-  // Recuperação: localiza a cobrança pelo external_reference mesmo se o ID não foi salvo.
+  return { payment: null, httpStatus: lastStatus };
+}
+
+async function findMercadoPagoPayment(
+  token: string,
+  order: { id: string; mp_payment_id: string | null },
+) {
+  let directStatus = 0;
+
+  if (order.mp_payment_id) {
+    const direct = await requestMercadoPago(
+      "https://api.mercadopago.com/v1/payments/" + encodeURIComponent(order.mp_payment_id),
+      token,
+    );
+
+    directStatus = direct.httpStatus;
+    if (
+      direct.payment &&
+      String(direct.payment.external_reference ?? "") === order.id
+    ) {
+      return { payment: direct.payment, source: "payment_id", lookupStatus: directStatus };
+    }
+  }
+
+  // Payment Search fallback: search by the unique order reference, including recent status updates.
   const searchUrl = new URL("https://api.mercadopago.com/v1/payments/search");
   searchUrl.searchParams.set("external_reference", order.id);
-  searchUrl.searchParams.set("sort", "date_created");
+  searchUrl.searchParams.set("sort", "date_last_updated");
   searchUrl.searchParams.set("criteria", "desc");
-  searchUrl.searchParams.set("range", "date_created");
+  searchUrl.searchParams.set("range", "date_last_updated");
   searchUrl.searchParams.set("begin_date", "NOW-30DAYS");
   searchUrl.searchParams.set("end_date", "NOW");
-  searchUrl.searchParams.set("limit", "10");
+  searchUrl.searchParams.set("limit", "50");
+  searchUrl.searchParams.set("offset", "0");
 
-  const searchResponse = await fetch(searchUrl, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!searchResponse.ok) return null;
+  const search = await requestMercadoPago(searchUrl.toString(), token);
+  const payments = Array.isArray((search.payment as any)?.results)
+    ? (search.payment as any).results as MercadoPagoPayment[]
+    : [];
 
-  const result = await searchResponse.json();
-  const payments = Array.isArray(result?.results) ? result.results : [];
-  return payments.find((payment: Record<string, unknown>) =>
+  const matched = payments.find((payment) =>
     String(payment.external_reference ?? "") === order.id
-  ) ?? null;
+  );
+
+  return {
+    payment: matched ?? null,
+    source: matched ? "external_reference" : "not_found",
+    lookupStatus: search.httpStatus || directStatus,
+  };
 }
 
 Deno.serve(async (req) => {
@@ -76,70 +131,102 @@ Deno.serve(async (req) => {
     return new Response("ok", { headers: corsFor(req) });
   }
   if (req.method !== "POST") {
-    return reply(req, { error: "Método não permitido" }, 405);
+    return reply(req, { error: "Método não permitido." }, 405);
   }
 
   try {
-    const body = await req.json();
-    const orderId = String(body?.order_id ?? "");
-    const accessToken = String(body?.access_token ?? "");
+    const body = await req.json().catch(() => ({}));
+    const orderId = String(body?.order_id ?? "").trim();
+    const accessToken = String(body?.access_token ?? "").trim();
+
     if (!orderId || !accessToken) {
-      return reply(req, { error: "Acesso inválido" }, 400);
+      return reply(req, { error: "Acesso inválido." }, 400);
     }
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const mpToken = Deno.env.get("MERCADOPAGO_ACCESS_TOKEN");
+
     if (!supabaseUrl || !serviceKey) {
       throw new Error("Configuração do banco indisponível.");
+    }
+    if (!mpToken) {
+      throw new Error("Integração do Mercado Pago indisponível.");
     }
 
     const db = createClient(supabaseUrl, serviceKey, {
       auth: { persistSession: false },
     });
+
     const digest = await hash(accessToken);
     const { data: order, error: orderError } = await db
       .from("orders")
-      .select("id,status,product_id,amount_cents,currency,mp_payment_id")
+      .select("id,status,product_id,amount_cents,currency,mp_payment_id,status_detail")
       .eq("id", orderId)
       .eq("order_access_token_hash", digest)
       .maybeSingle();
 
     if (orderError) throw orderError;
     if (!order) {
-      return reply(req, { error: "Pedido não encontrado ou link inválido" }, 404);
+      return reply(req, { error: "Pedido não encontrado ou link inválido." }, 404);
     }
 
-    // Confirma diretamente com o Mercado Pago; o webhook não é a única via de confirmação.
-    if (order.status === "pending") {
-      const mpToken = Deno.env.get("MERCADOPAGO_ACCESS_TOKEN");
-      if (!mpToken) throw new Error("Integração de pagamento indisponível.");
+    let paymentMessage: string | null = null;
 
-      const payment = await findMercadoPagoPayment(mpToken, {
+    // Only pending orders are reconciled automatically. Approved orders remain approved;
+    // refunds and chargebacks are handled by the signed Mercado Pago webhook.
+    if (order.status === "pending") {
+      const lookup = await findMercadoPagoPayment(mpToken, {
         id: String(order.id),
         mp_payment_id: order.mp_payment_id ? String(order.mp_payment_id) : null,
       });
 
-      if (payment) {
+      const payment = lookup.payment;
+
+      if (!payment) {
+        paymentMessage = "Ainda aguardando a confirmação do Mercado Pago. A consulta automática continuará ativa.";
+        console.warn("order-access: pagamento ainda não localizado", {
+          order_id: order.id,
+          had_payment_id: Boolean(order.mp_payment_id),
+          lookup_source: lookup.source,
+          lookup_http_status: lookup.lookupStatus,
+        });
+      } else {
+        const paymentAmountCents = Math.round(Number(payment.transaction_amount ?? 0) * 100);
+        const orderAmountCents = Number(order.amount_cents);
+        const paymentCurrency = String(payment.currency_id ?? "").toUpperCase();
+        const orderCurrency = String(order.currency ?? "").toUpperCase();
         const paymentMatches =
           String(payment.external_reference ?? "") === String(order.id) &&
-          Math.round(Number(payment.transaction_amount ?? 0) * 100) === order.amount_cents &&
-          String(payment.currency_id ?? "") === String(order.currency);
+          Number.isFinite(paymentAmountCents) &&
+          paymentAmountCents === orderAmountCents &&
+          paymentCurrency === orderCurrency;
 
         if (!paymentMatches) {
-          console.error("order-access: pagamento encontrado com dados divergentes", {
+          paymentMessage = "Encontramos uma cobrança, mas os dados não conferem com este pedido. A liberação foi bloqueada por segurança.";
+          console.error("order-access: divergência ao reconciliar pagamento", {
             order_id: order.id,
-            payment_id: payment.id,
+            payment_id: String(payment.id ?? ""),
+            external_reference_matches: String(payment.external_reference ?? "") === String(order.id),
+            payment_amount_cents: paymentAmountCents,
+            order_amount_cents: orderAmountCents,
+            payment_currency: paymentCurrency,
+            order_currency: orderCurrency,
           });
-          return reply(req, { status: "pending", approved: false });
-        }
+        } else {
+          const paymentStatus = String(payment.status ?? "pending");
+          const nextStatus = statusMap[paymentStatus] ?? "pending";
+          const paymentId = String(payment.id ?? order.mp_payment_id ?? "");
 
-        const nextStatus = statusMap[String(payment.status ?? "")] ?? "pending";
-        if (nextStatus !== "pending") {
+          // Store the verified payment ID even when its current status is still pending.
           const patch: Record<string, unknown> = {
-            status: nextStatus,
+            mp_payment_id: paymentId || null,
             status_detail: String(payment.status_detail ?? "").slice(0, 500) || null,
-            mp_payment_id: String(payment.id),
           };
+
+          if (nextStatus !== "pending") {
+            patch.status = nextStatus;
+          }
           if (nextStatus === "approved") {
             patch.paid_at = payment.date_approved ?? new Date().toISOString();
           }
@@ -148,14 +235,42 @@ Deno.serve(async (req) => {
             .from("orders")
             .update(patch)
             .eq("id", order.id);
+
           if (updateError) throw updateError;
-          order.status = nextStatus;
+          order.status = nextStatus === "pending" ? order.status : nextStatus;
+
+          const eventStatus = paymentStatus;
+          const { error: eventError } = await db.from("payment_events").upsert({
+            event_key: "mp-payment:" + paymentId + ":" + eventStatus,
+            order_id: order.id,
+            mp_payment_id: paymentId || null,
+            status: eventStatus,
+            processing_status: "processed",
+            processed_at: new Date().toISOString(),
+          }, { onConflict: "event_key", ignoreDuplicates: true });
+
+          if (eventError) {
+            console.error("order-access: não foi possível registrar evento de reconciliação", {
+              order_id: order.id,
+              message: eventError.message,
+            });
+          }
+
+          if (nextStatus === "pending") {
+            paymentMessage = "O Mercado Pago ainda informa que o pagamento está pendente.";
+          }
         }
       }
     }
 
     if (order.status !== "approved") {
-      return reply(req, { status: order.status, approved: false });
+      return reply(req, {
+        status: order.status,
+        approved: false,
+        payment_message: paymentMessage,
+        status_detail: order.status_detail ?? null,
+        checked_at: new Date().toISOString(),
+      });
     }
 
     const { data: product, error: productError } = await db
@@ -163,6 +278,7 @@ Deno.serve(async (req) => {
       .select("current_version_id")
       .eq("id", order.product_id)
       .single();
+
     if (productError) throw productError;
 
     if (!product?.current_version_id) {
@@ -170,6 +286,7 @@ Deno.serve(async (req) => {
         status: "approved",
         approved: true,
         download_url: null,
+        download_message: "Pagamento confirmado. A versão oficial ainda não está publicada.",
       });
     }
 
@@ -179,13 +296,15 @@ Deno.serve(async (req) => {
       .eq("id", product.current_version_id)
       .eq("product_id", order.product_id)
       .eq("status", "published")
-      .single();
+      .maybeSingle();
 
-    if (versionError || !version) {
+    if (versionError) throw versionError;
+    if (!version) {
       return reply(req, {
         status: "approved",
         approved: true,
         download_url: null,
+        download_message: "Pagamento confirmado. A versão oficial ainda não está publicada.",
       });
     }
 
@@ -194,6 +313,7 @@ Deno.serve(async (req) => {
       .createSignedUrl(version.storage_path, 900, {
         download: version.file_name,
       });
+
     if (signedError) throw signedError;
 
     return reply(req, {
@@ -203,7 +323,11 @@ Deno.serve(async (req) => {
       download_expires_in: 900,
     });
   } catch (error) {
-    console.error("order-access", error);
-    return reply(req, { error: "Não foi possível consultar o pedido" }, 500);
+    console.error("order-access: falha ao consultar pedido", {
+      message: error instanceof Error ? error.message : "unknown",
+    });
+    return reply(req, {
+      error: "Não foi possível consultar o pedido. A página tentará novamente automaticamente.",
+    }, 500);
   }
 });
