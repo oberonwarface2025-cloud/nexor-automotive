@@ -361,3 +361,56 @@ body {
   .personalization > span { max-width: 150px; line-height: 1.5; }
   .footer-bottom { line-height: 1.6; }
 }
+
+
+/* Nexor — graphite palette: refined contrast without an all-black page */
+:root {
+  --background: oklch(0.205 0.009 255);
+  --foreground: oklch(0.94 0.006 255);
+  --card: oklch(0.255 0.011 255);
+  --primary: oklch(0.91 0.008 255);
+  --primary-foreground: oklch(0.19 0.009 255);
+  --secondary: oklch(0.30 0.012 255);
+  --muted: oklch(0.275 0.011 255);
+  --muted-foreground: oklch(0.73 0.012 255);
+  --accent: oklch(0.34 0.015 255);
+  --border: oklch(0.38 0.012 255);
+  --device: oklch(0.105 0.006 255);
+  --screen: oklch(0.13 0.006 255);
+  --screen-card: oklch(0.205 0.009 255);
+}
+html, body, #root {
+  background-color: var(--background);
+}
+body {
+  background:
+    radial-gradient(ellipse at 50% -18rem, color-mix(in oklch, var(--mint) 10%, transparent), transparent 62%),
+    linear-gradient(180deg, oklch(0.235 0.01 255), var(--background) 58%);
+}
+.site-header {
+  background: color-mix(in oklch, var(--background) 88%, transparent);
+  border-bottom-color: color-mix(in oklch, var(--foreground) 12%, transparent);
+}
+.product-canvas {
+  background:
+    radial-gradient(ellipse at 50% 55%, color-mix(in oklch, var(--mint) 10%, transparent), transparent 58%),
+    linear-gradient(145deg, oklch(0.29 0.014 255), oklch(0.22 0.01 255));
+  border-color: color-mix(in oklch, var(--foreground) 13%, transparent);
+}
+.feature-card {
+  background: linear-gradient(145deg, oklch(0.285 0.012 255), oklch(0.245 0.01 255));
+  border-color: color-mix(in oklch, var(--foreground) 12%, transparent);
+}
+.feature-card:hover {
+  background: linear-gradient(145deg, oklch(0.32 0.014 255), oklch(0.27 0.012 255));
+}
+.manifesto-mark {
+  background:
+    radial-gradient(circle at 50% 48%, color-mix(in oklch, var(--mint) 18%, transparent), transparent 56%),
+    linear-gradient(145deg, oklch(0.29 0.025 160), oklch(0.255 0.012 255));
+}
+.closing-cta {
+  background:
+    radial-gradient(ellipse at 85% 50%, color-mix(in oklch, var(--mint) 14%, transparent), transparent 50%),
+    linear-gradient(125deg, oklch(0.31 0.025 160), oklch(0.275 0.012 255));
+}
