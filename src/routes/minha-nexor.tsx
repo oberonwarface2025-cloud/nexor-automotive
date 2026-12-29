@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 const ADMIN_EMAIL = "weltomtavares01@gmail.com";
 
 export const Route = createFileRoute("/minha-nexor")({
-  head: () => ({ meta: [{ title: "Minha Nexor | Nexor Launcher" }, { name: "robots", content: "noindex,nofollow" }] }),
+  head: () => ({ meta: [{ title: "Minha conta | Nexor Launcher" }, { name: "robots", content: "noindex,nofollow" }] }),
   component: MinhaNexor,
 });
 
@@ -83,7 +83,7 @@ function MinhaNexor() {
     <main className="min-h-screen bg-[#0b0c0e] px-5 py-10 text-[#f2f2f0]">
       <div className="mx-auto max-w-4xl">
         <header className="flex items-center justify-between border-b border-white/10 pb-6">
-          <div><p className="text-xs tracking-[.2em] text-white/40">NEXOR LAUNCHER</p><h1 className="mt-2 text-3xl font-medium">Minha Nexor</h1></div>
+          <div><p className="text-xs tracking-[.2em] text-white/40">NEXOR LAUNCHER</p><h1 className="mt-2 text-3xl font-medium">Minha conta</h1></div>
           <button onClick={signOut} className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-4 py-2.5 text-xs text-white/65 hover:bg-white/5"><LogOut size={14}/> Sair</button>
         </header>
         <section className="mt-8 rounded-2xl border border-white/10 bg-white/[0.03] p-6">
