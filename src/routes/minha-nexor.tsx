@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { LogOut, UserRound, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -24,6 +24,7 @@ function MinhaNexor() {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const initialLoadStarted = useRef(false);
 
   async function loadAccount() {
     setLoading(true);
@@ -59,6 +60,10 @@ function MinhaNexor() {
   }
 
   useEffect(() => {
+    // React StrictMode pode executar o efeito duas vezes durante a montagem em desenvolvimento.
+    // Evita duas validações simultâneas e alternância repetida entre carregamento e conteúdo.
+    if (initialLoadStarted.current) return;
+    initialLoadStarted.current = true;
     void loadAccount();
   }, []);
 
