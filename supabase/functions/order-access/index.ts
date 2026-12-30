@@ -70,7 +70,7 @@ async function getOrCreateOrderLicense(db: ReturnType<typeof createClient>, orde
   if (readError) throw readError;
   if (existing?.code_ciphertext) {
     const storedCode = await decryptLicense(String(existing.code_ciphertext), serviceKey);
-    if (/^\\d{8}$/.test(storedCode)) return storedCode;
+    if (/^\d{8}$/.test(storedCode)) return storedCode;
 
     // Replace legacy 20-character credentials already created for this order.
     const replacement = makeLicenseCode();
