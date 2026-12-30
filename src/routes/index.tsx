@@ -25,35 +25,31 @@ function Brand({ footer = false }: { footer?: boolean }) {
   return <a href="#inicio" className={`brand ${footer ? "brand-footer" : ""}`} aria-label="Nexor Launcher — início"><span className="brand-symbol" aria-hidden="true">n<span>↗</span></span><span>nexor<span className="brand-caption">LAUNCHER</span></span></a>;
 }
 
-function LauncherPreview({ theme }: { theme: string }) {
-  const [panel, setPanel] = useState("home");
+function LauncherPreview({ theme, mode, layout }: { theme: string; mode: "dark" | "light"; layout: number }) {
   const [playing, setPlaying] = useState(false);
   const [trackIndex, setTrackIndex] = useState(0);
-  const [app, setApp] = useState<string | null>(null);
-  const track = tracks[trackIndex] ?? tracks[0]!;
-  const changeTrack = (direction: number) => setTrackIndex((value) => (value + direction + tracks.length) % tracks.length);
-  return <div className={`device theme-${theme}`} aria-label="Demonstração interativa do Nexor Launcher">
-    <div className="device-camera" />
-    <div className="launcher-screen">
-      <aside className="launcher-sidebar">
-        <span className="mini-brand" aria-hidden="true">n↗</span>
-        {[{ key: "home", icon: LayoutDashboard, label: "Tela inicial" }, { key: "apps", icon: Grid2X2, label: "Aplicativos" }, { key: "music", icon: Music2, label: "Música" }, { key: "settings", icon: Settings2, label: "Ajustes" }].map(({ key, icon: Icon, label }) => <button key={key} className={panel === key ? "active" : ""} onClick={() => { setPanel(key); setApp(null); }} aria-label={label} aria-pressed={panel === key}><Icon size={20} /></button>)}
-        <div className="sidebar-bottom"><Bluetooth size={17} /><span className="connection-dot" /></div>
-      </aside>
-      <div className="launcher-main">
-        <div className="launcher-status"><span>SEGUNDA-FEIRA, 28 DE DEZEMBRO</span><span><Bluetooth size={12} /><Wifi size={13} /> <span>20:37</span></span></div>
-        <div className="launcher-greeting"><div><span className="greeting-eyebrow">SEU PRÓXIMO DESTINO COMEÇA AQUI</span><h3>{panel === "home" ? "Boa noite, motorista." : panel === "apps" ? "Tudo ao seu alcance." : panel === "music" ? "A sua trilha sonora." : "Do seu jeito."}</h3></div><span className="weather"><CloudSun size={27} /><span>24°<small>São Paulo</small></span></span></div>
-        {panel === "home" || panel === "music" ? <div className={`dashboard-grid ${panel === "music" ? "music-expanded" : ""}`}>
-          {panel === "home" && <div className="navigation-widget"><div className="widget-label"><Navigation size={14} /> NAVEGAÇÃO <ArrowUpRight size={14} /></div><div className="road-visual" aria-hidden="true"><div className="road-line" /><div className="road-line second" /><span className="road-pin"><Navigation size={23} fill="currentColor" /></span></div><div className="destination"><span>Pronto para ir?</span><small>O próximo caminho é você quem escolhe.</small></div><button onClick={() => setApp("Navegação")} className="destination-button">Escolher destino <ArrowRight size={13} /></button></div>}
-          <div className="music-widget"><div className="widget-label"><Music2 size={14} /> SUA MÚSICA <span className="sound-bars"><i /><i /><i /></span></div><div className="album-cover"><span className="album-sun" /><span className="album-hill" /><span className="album-type">NEXOR<br />SESSIONS <small>THE ROAD COLLECTION</small></span></div><div className="track-info"><strong>{track.title}</strong><span>{track.artist}</span></div><div className="music-progress"><span className={playing ? "is-playing" : ""} /></div><div className="music-controls"><span>1:24</span><button aria-label="Faixa anterior" onClick={() => changeTrack(-1)}><SkipBack size={17} fill="currentColor" /></button><button className="play-button" aria-label={playing ? "Pausar música" : "Reproduzir música"} onClick={() => setPlaying(!playing)}>{playing ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}</button><button aria-label="Próxima faixa" onClick={() => changeTrack(1)}><SkipForward size={17} fill="currentColor" /></button><span>3:42</span></div></div>
-        </div> : panel === "apps" ? <div className="apps-panel">{[{ name: "Navegação", icon: Navigation }, { name: "Música", icon: Music2 }, { name: "Rádio", icon: Radio }, { name: "Telefone", icon: Smartphone }].map(({ name, icon: Icon }) => <button key={name} onClick={() => setApp(name)}><Icon size={30} /><span>{name}</span></button>)}</div> : <div className="settings-panel"><Settings2 size={35} /><h4>Simples por natureza.</h4><p>Experimente as cores abaixo da tela para encontrar o seu estilo.</p><span><Check size={15} /> Interface de demonstração</span></div>}
-        {app && <div className="app-message" role="status"><span><strong>{app}</strong> · Prévia visual. A integração com o veículo não está disponível neste site.</span><button onClick={() => setApp(null)} aria-label="Fechar aviso"><X size={15} /></button></div>}
-        <div className="launcher-dock"><span className="dock-app"><Navigation size={17} /> Navegação</span><span className="dock-app"><Music2 size={17} /> Música</span><span className="dock-app"><Smartphone size={17} /> Telefone</span><span className="dock-volume"><Volume2 size={16} /><i /></span></div>
-      </div>
+  const tracks = [{ title: "01 - Vai Toma - Wesley Safadão", artist: "MÚSICAS" }, { title: "Viva o momento", artist: "NEXOR PLAYER" }, { title: "Na estrada", artist: "MINHAS MÚSICAS" }];
+  const track = tracks[trackIndex]!;
+  const shortcuts = [{ label: "Música", icon: Music2 }, { label: "Vídeo", icon: Smartphone }, { label: "CarPlay", icon: Navigation }, { label: "Bluetooth", icon: Bluetooth }, { label: "Pastas", icon: Folder }, { label: "Rádio", icon: Radio }, { label: "Equalizador", icon: SlidersHorizontal }, { label: "Ajustes", icon: Settings2 }, { label: "Aplicativos", icon: Grid2X2 }];
+  const nextTrack = (step: number) => setTrackIndex((value) => (value + step + tracks.length) % tracks.length);
+  const Player = ({ wide = false }: { wide?: boolean }) => <div className={`nx-player ${wide ? "nx-player-wide" : ""}`}>
+    <div className="nx-cover"><span>NEXOR<br/><b>SESSIONS</b></span></div>
+    <div className="nx-track"><strong>{track.title}</strong><span>{track.artist}</span><div className="nx-progress"><i /></div><div className="nx-times"><span>0:00</span><span>3:42</span></div>
+      <div className="nx-controls"><button aria-label="Aleatório"><Shuffle size={15}/></button><button aria-label="Faixa anterior" onClick={() => nextTrack(-1)}><SkipBack size={18} fill="currentColor"/></button><button className="nx-play" aria-label={playing ? "Pausar" : "Reproduzir"} onClick={() => setPlaying(!playing)}>{playing ? <Pause size={20} fill="currentColor"/> : <Play size={20} fill="currentColor"/>}</button><button aria-label="Próxima faixa" onClick={() => nextTrack(1)}><SkipForward size={18} fill="currentColor"/></button><button aria-label="Repetir"><Repeat2 size={15}/></button></div>
+    </div>
+  </div>;
+  const Shortcuts = ({ dock = false }: { dock?: boolean }) => <div className={`nx-shortcuts ${dock ? "nx-shortcuts-dock" : ""}`}>{shortcuts.map(({label,icon:Icon}) => <button key={label}><span><Icon size={dock ? 20 : 25}/></span><small>{label}</small></button>)}</div>;
+  return <div className={`nx-device nx-${mode} nx-accent-${theme} nx-layout-${layout}`} aria-label={`Prévia do layout ${layout + 1} da Nexor Launcher`}>
+    <div className="nx-screen">
+      <div className="nx-top"><div className="nx-clock">{layout === 3 ? "23:51" : "23:49"}</div><div className="nx-date">Terça-feira, 29 de dezembro</div><div className="nx-brand">◇ <span>LOGAN</span></div></div>
+      {layout === 0 || layout === 1 ? <div className="nx-classic"><Player/><Shortcuts/></div> : null}
+      {layout === 2 ? <><Player wide/><Shortcuts dock/></> : null}
+      {layout === 3 ? <div className="nx-minimal"><div className="nx-big-clock">23:51</div><div className="nx-minimal-date">Terça-feira, 29 de dezembro</div><div className="nx-mini-player"><strong>{track.title}</strong><div className="nx-controls"><button onClick={() => nextTrack(-1)}><SkipBack size={18}/></button><button className="nx-play" onClick={() => setPlaying(!playing)}>{playing ? <Pause size={18}/> : <Play size={18}/>}</button><button onClick={() => nextTrack(1)}><SkipForward size={18}/></button></div><span>−　16　＋</span></div><Shortcuts dock/></div> : null}
+      {layout === 4 ? <div className="nx-three"><div className="nx-side-controls"><span>☾</span><span>☼</span><span>＋</span><b>16</b><span>−</span></div><Shortcuts/><Player/></div> : null}
+      {layout !== 3 && <div className="nx-bottom"><span>◈　LOGAN</span><span>☷　☼　−　 Volume 16　◖　＋</span></div>}
     </div>
   </div>;
 }
-
 function Index() {
   useEffect(() => {
     // A home page must always open at the top, not at a previously restored section.
@@ -67,7 +63,7 @@ function Index() {
     return () => window.cancelAnimationFrame(frame);
   }, []);
   const [infoOpen, setInfoOpen] = useState(false);
-  const [theme, setTheme] = useState("mint");
+  const [theme, setTheme] = useState("mint");\n  const [mode, setMode] = useState<"dark" | "light">("dark");\n  const [layout, setLayout] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const navLinks = [{ label: "O launcher", href: "#launcher" }, { label: "Recursos", href: "#recursos" }, { label: "Teste grátis", href: "/teste-gratis" }, { label: "Comprar", href: "/comprar" }, { label: "Minha conta", href: "/minha-nexor" }];
   return <div id="inicio">
@@ -89,7 +85,7 @@ function Index() {
           <div className="trial-foot"><ShieldCheck size={17} /> Experimente com tranquilidade</div>
         </div>
       </section>
-      <section className="product-section" id="launcher" aria-label="Conheça o launcher"><div className="product-canvas"><div className="canvas-topline"><span><span className="live-dot" /> DESIGN QUE ACOMPANHA VOCÊ</span><span>NEXOR / INTERFACE CONCEPT 01</span></div><div className="product-orbit orbit-one" /><div className="product-orbit orbit-two" /><LauncherPreview theme={theme} /><div className="canvas-caption"><span><Sparkles size={15} /> Menos ruído. Mais possibilidades.</span><span>Explore a demonstração interativa <ArrowUpRight size={15} /></span></div></div><div id="personalizacao" className="personalization"><span>Uma interface. <strong>A sua personalidade.</strong></span><div className="theme-options" aria-label="Cor da demonstração">{[{ key: "mint", label: "Verde menta" }, { key: "sand", label: "Areia" }, { key: "blue", label: "Azul" }].map(({ key, label }) => <button key={key} aria-label={label} aria-pressed={theme === key} className={`theme-swatch swatch-${key} ${theme === key ? "selected" : ""}`} onClick={() => setTheme(key)}>{theme === key && <Check size={14} />}</button>)}<span>Escolha seu estilo</span></div></div></section>
+      <section className="product-section" id="launcher" aria-label="Conheça o launcher"><div className="product-canvas"><div className="canvas-topline"><span><span className="live-dot" /> DESIGN QUE ACOMPANHA VOCÊ</span><span>NEXOR / INTERFACE CONCEPT 01</span></div><div className="product-orbit orbit-one" /><div className="product-orbit orbit-two" /><LauncherPreview theme={theme} mode={mode} layout={layout} /><div className="canvas-caption"><span><Sparkles size={15} /> Menos ruído. Mais possibilidades.</span><span>Explore a demonstração interativa <ArrowUpRight size={15} /></span></div></div><div id="personalizacao" className="personalization"><span>Uma interface. <strong>A sua personalidade.</strong></span><div className="nx-demo-controls"><div className="nx-layout-picker" aria-label="Escolha um layout">{["Clássico escuro", "Clássico claro", "Player amplo", "Minimalista", "Três áreas"].map((label,index)=><button key={label} className={layout===index?"selected":""} aria-pressed={layout===index} onClick={()=>{setLayout(index); if(index===1)setMode("light"); if(index!==1&&mode==="light")setMode("dark");}}>{String(index+1).padStart(2,"0")} <span>{label}</span></button>)}</div><div className="nx-style-picker"><div className="nx-mode-picker"><button className={mode==="dark"?"selected":""} onClick={()=>setMode("dark")}><Moon size={15}/> Escuro</button><button className={mode==="light"?"selected":""} onClick={()=>setMode("light")}><Sun size={15}/> Claro</button></div><div className="theme-options" aria-label="Cor da demonstração">{[{ key: "mint", label: "Verde menta" }, { key: "sand", label: "Areia" }, { key: "blue", label: "Azul" }].map(({ key, label }) => <button key={key} aria-label={label} aria-pressed={theme === key} className={`theme-swatch swatch-${key} ${theme === key ? "selected" : ""}`} onClick={() => setTheme(key)}>{theme === key && <Check size={14} />}</button>)}</div></div></div></div></section>
       <section className="principles"><span>O ESSENCIAL, NO LUGAR CERTO.</span><p>Tecnologia que não complica.<br /><strong>Uma experiência que faz sentido.</strong></p></section>
       <section className="features section-shell" id="recursos"><div className="section-heading"><div><span className="eyebrow">FEITO PARA O SEU DIA A DIA</span><h2>Menos distrações.<br />Mais conexão.</h2></div><p>Uma interface pensada para deixar o essencial<br className="desktop-break" /> por perto — e o excesso para trás.</p></div><div className="feature-grid">{[{ icon: LayoutDashboard, number: "01", title: "Simples de verdade", text: "Uma tela limpa, com informações claras e atalhos exatamente onde você precisa." }, { icon: Zap, number: "02", title: "Tudo ao seu alcance", text: "Navegação, música e seus aplicativos favoritos reunidos em uma experiência intuitiva." }, { icon: Settings2, number: "03", title: "Com a sua identidade", text: "Cores e detalhes que transformam a central em uma extensão do seu estilo." }].map(({ icon: Icon, number, title, text }) => <article className="feature-card" key={number}><div className="feature-card-top"><span className="feature-icon"><Icon size={24} strokeWidth={1.5} /></span><span className="feature-number">/{number}</span></div><h3>{title}</h3><p>{text}</p><span className="feature-line" /></article>)}</div></section>
       <section className="manifesto section-shell"><div className="manifesto-mark" aria-hidden="true">n↗</div><div><span className="eyebrow">A ESTRADA MUDA. A EXPERIÊNCIA TAMBÉM.</span><h2>Não é só sobre a tela.<br />É sobre o seu caminho.</h2><p>O Nexor nasce de uma ideia simples: a tecnologia deve tornar a sua jornada melhor. Com design intencional, sem excessos e com espaço para o que realmente importa.</p><span className="manifesto-signature"><span /> DESENHADO PARA IR ALÉM</span></div></section>
