@@ -370,8 +370,8 @@ function PurchasePage() {
           <Link to="/" className="flex items-center gap-2 text-sm font-semibold tracking-wide"><span className="text-2xl font-bold">n</span> NEXOR <span className="text-[9px] font-normal tracking-[.2em] text-white/35">LAUNCHER</span></Link>
           <Link to="/admin/login" className="text-xs text-white/35 transition hover:text-white">Área administrativa <ArrowRight size={13} className="ml-1 inline" /></Link>
         </header>
-        <div className="grid gap-12 py-14 lg:grid-cols-[1.1fr_.9fr] lg:gap-20 lg:py-20">
-          <section>
+        <div className="grid gap-8 py-7 lg:grid-cols-[1.1fr_.9fr] lg:items-start lg:gap-20 lg:py-12">
+          <section className="order-2 lg:order-1">
             <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.035] px-3 py-1.5 text-[10px] tracking-[.16em] text-white/50"><span className="h-1.5 w-1.5 rounded-full bg-emerald-300" /> PRODUTO DIGITAL NEXOR</div>
             <h1 className="mt-7 text-4xl font-medium leading-[1.08] tracking-[-.055em] sm:text-6xl">Sua central.<br /><span className="text-white/40">Do seu jeito.</span></h1>
             <p className="mt-6 max-w-lg text-sm leading-7 text-white/55">{product?.description || "Uma experiência minimalista para centrais automotivas Android. Mais organização, acesso rápido aos aplicativos e personalização para deixar sua central com a sua identidade."}</p>
@@ -380,7 +380,7 @@ function PurchasePage() {
             </div>
             <p className="mt-10 text-[11px] leading-5 text-white/30">A compatibilidade depende da versão do Android e das características da central multimídia. Verifique os requisitos antes de instalar.</p>
           </section>
-          <aside className="h-fit rounded-2xl border border-white/10 bg-[#131618] p-6 sm:p-8">
+          <aside className="order-1 h-fit rounded-2xl border border-white/10 bg-[#131618] p-5 sm:p-8 lg:order-2">
             <p className="text-[10px] tracking-[.2em] text-white/40">COMPRA OFICIAL</p>
             <h2 className="mt-3 text-2xl font-medium">{product?.name || "Nexor Launcher"}</h2>
             <p className="mt-1 text-xs text-white/40">Licença digital · Pagamento único</p>
