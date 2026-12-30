@@ -29,6 +29,65 @@ const hash = async (value: string) => {
   return [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 };
 
+
+const makeLicenseCode = () => {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(20));
+  const raw = [...bytes].map((byte) => alphabet[byte % alphabet.length]).join("");
+  return raw.match(/.{1,5}/g)!.join("-");
+};
+
+const toBase64 = (bytes: Uint8Array) => {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+};
+const fromBase64 = (value: string) => Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
+
+async function licenseCryptoKey(serviceKey: string) {
+  const material = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode("nexor-license-delivery-v1:" + serviceKey),
+  );
+  return crypto.subtle.importKey("raw", material, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+}
+async function encryptLicense(code: string, serviceKey: string) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await licenseCryptoKey(serviceKey);
+  const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(code));
+  return "v1." + toBase64(iv) + "." + toBase64(new Uint8Array(encrypted));
+}
+async function decryptLicense(value: string, serviceKey: string) {
+  const parts = value.split(".");
+  if (parts.length !== 3 || parts[0] !== "v1") throw new Error("Formato de credencial armazenada inválido.");
+  const key = await licenseCryptoKey(serviceKey);
+  const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromBase64(parts[1]) }, key, fromBase64(parts[2]));
+  return new TextDecoder().decode(decrypted);
+}
+async function getOrCreateOrderLicense(db: ReturnType<typeof createClient>, orderId: string, serviceKey: string) {
+  const { data: existing, error: readError } = await db.from("launcher_licenses")
+    .select("code_ciphertext").eq("order_reference", orderId).maybeSingle();
+  if (readError) throw readError;
+  if (existing?.code_ciphertext) return await decryptLicense(String(existing.code_ciphertext), serviceKey);
+
+  const code = makeLicenseCode();
+  const codeHash = await hash(code);
+  const ciphertext = await encryptLicense(code, serviceKey);
+  const { error: insertError } = await db.from("launcher_licenses").insert({
+    code_hash: codeHash,
+    code_suffix: code.slice(-4),
+    order_reference: orderId,
+    code_ciphertext: ciphertext,
+  });
+  if (!insertError) return code;
+
+  // Unique order_reference makes concurrent polling/webhook retries idempotent.
+  const { data: raced, error: raceError } = await db.from("launcher_licenses")
+    .select("code_ciphertext").eq("order_reference", orderId).maybeSingle();
+  if (raceError || !raced?.code_ciphertext) throw insertError;
+  return await decryptLicense(String(raced.code_ciphertext), serviceKey);
+}
+
 const statusMap: Record<string, string> = {
   approved: "approved",
   rejected: "rejected",
@@ -347,15 +406,33 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Issue one permanent license per approved order. The unique order_reference
+    // and encrypted stored code make retries safe without exposing plaintext in the database.
+    diagnosticStage = "issue_order_license";
+    let licenseId: string;
+    try {
+      licenseId = await getOrCreateOrderLicense(db, String(order.id), serviceKey);
+    } catch (licenseError) {
+      console.error("order-access: pagamento aprovado, mas a credencial não pôde ser emitida.", {
+        order_id: order.id,
+        message: licenseError instanceof Error ? licenseError.message : "unknown",
+      });
+      return reply(req, {
+        status: "approved",
+        approved: true,
+        license_id: null,
+        license_message: "Pagamento aprovado. Estamos finalizando a emissão da sua credencial. Atualize esta página em instantes.",
+      });
+    }
+
     // O APK oficial é o mesmo arquivo já publicado para o teste grátis.
-    // O bucket de teste é público; a confirmação do pedido continua sendo
-    // validada acima pelo Mercado Pago antes de revelar este endereço.
     diagnosticStage = "create_download_link";
     const downloadUrl = "https://c--75e461f2-a468-4774-8850-8f9830e13ddd-prod.lovable.cloud/storage/v1/object/public/nexor-trial-apk/trial/1798582997572-Launcher-V1-0-ATT-d33086a.apk?download=Launcher-V1-0-ATT-d33086a.apk";
 
     return reply(req, {
       status: "approved",
       approved: true,
+      license_id: licenseId,
       download_url: downloadUrl,
       download_expires_in: null,
     });
