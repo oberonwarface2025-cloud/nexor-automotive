@@ -71,6 +71,15 @@ Deno.serve(async (req) => {
     }
 
     const db = createClient(paymentUrl, serviceKey, { auth: { persistSession: false } });
+    const { data: product, error: productError } = await db
+      .from("products")
+      .select("name,price_cents,active")
+      .eq("slug", "nexor-launcher")
+      .single();
+    if (productError || !product) {
+      return reply(req, { error: "Produto Nexor não encontrado no banco de pagamentos." }, 404);
+    }
+
     const pageSize = 500;
     const maxRows = 10000;
     const allOrders: Record<string, any>[] = [];
@@ -110,7 +119,7 @@ Deno.serve(async (req) => {
       total_customers: uniqueCustomers.size,
     };
 
-    return reply(req, { orders, summary });
+    return reply(req, { orders, summary, product });
   } catch (error) {
     console.error("get-admin-sales:", error);
     return reply(req, { error: "Não foi possível carregar as vendas do banco de pagamentos." }, 500);
