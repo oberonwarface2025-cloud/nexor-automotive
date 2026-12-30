@@ -75,6 +75,30 @@ function Index() {
         </div>
       </section>
       <section className="product-section" id="launcher" aria-label="Conheça o launcher"><div className="product-canvas"><div className="canvas-topline"><span><span className="live-dot" /> DESIGN QUE ACOMPANHA VOCÊ</span><span>NEXOR / INTERFACE CONCEPT 01</span></div><div className="product-orbit orbit-one" /><div className="product-orbit orbit-two" /><LauncherPreview theme={theme} mode={mode} layout={layout} /><div className="canvas-caption"><span><Sparkles size={15} /> Menos ruído. Mais possibilidades.</span><span>Explore a demonstração interativa <ArrowUpRight size={15} /></span></div></div><div id="personalizacao" className="personalization"><span>Uma interface. <strong>A sua personalidade.</strong></span><div className="nx-demo-controls"><div className="nx-layout-picker" aria-label="Escolha um layout">{["Layout 1", "Layout 2", "Layout 3"].map((label,index)=><button key={label} className={layout===index?"selected":""} aria-pressed={layout===index} onClick={()=>setLayout(index)}>{String(index+1).padStart(2,"0")} <span>{label}</span></button>)}</div><div className="nx-style-picker"><div className="nx-mode-picker"><button className={mode==="dark"?"selected":""} onClick={()=>setMode("dark")}><Moon size={15}/> Escuro</button><button className={mode==="light"?"selected":""} onClick={()=>setMode("light")}><Sun size={15}/> Claro</button></div><div className="theme-options" aria-label="Cor da demonstração">{[{ key: "#91d9c4", label: "Verde menta" }, { key: "#c9ad83", label: "Areia" }, { key: "#75a9dc", label: "Azul" }, { key: "#c77ee8", label: "Roxo" }, { key: "#e87979", label: "Vermelho" }].map(({ key, label }) => <button key={key} aria-label={label} aria-pressed={theme === key} className={`theme-swatch ${theme === key ? "selected" : ""}`} style={{ backgroundColor: key }} onClick={() => setTheme(key)}>{theme === key && <Check size={14} />}</button>)}<label className="nx-custom-color" title="Escolher outra cor"><input aria-label="Escolher cor personalizada" type="color" value={theme} onChange={(event) => setTheme(event.target.value)} /><span>Personalizar</span></label></div></div></div></div></section>
+      <section className="roadstar-showcase section-shell" aria-label="Layouts Nexor na central multimídia Roadstar">
+        <div className="section-heading">
+          <div><span className="eyebrow">NEXOR NO SEU PAINEL</span><h2>Feita para a sua<br />central multimídia.</h2></div>
+          <p>Veja os três layouts da Nexor apresentados em uma central de 9 polegadas, com proporção horizontal 1024 × 600.</p>
+        </div>
+        <div className="roadstar-layout-grid">
+          {[
+            { label: "Layout 1", src: "https://i.ibb.co/7J7Pk33J/Imagem-do-Chat-GPT-30-de-dez-de-2026-09-56-34.webp" },
+            { label: "Layout 2", src: "https://i.ibb.co/CpNxKrJJ/Imagem-do-Chat-GPT-30-de-dez-de-2026-09-56-15.webp" },
+            { label: "Layout 3", src: "https://i.ibb.co/KpNYBQ3P/Imagem-do-Chat-GPT-30-de-dez-de-2026-09-56-03.webp" },
+          ].map(({ label, src }) => <article className="roadstar-layout-card" key={label}>
+            <div className="roadstar-unit">
+              <div className="roadstar-bezel">
+                <div className="roadstar-screen"><img src={src} alt={label + " Nexor Launcher na central multimídia"} loading="lazy" /></div>
+                <span className="roadstar-brand">ROADSTAR</span>
+                <span className="roadstar-model">9” ANDROID</span>
+              </div>
+              <div className="roadstar-side-detail" aria-hidden="true"><span /><span /><span /></div>
+            </div>
+            <h3>{label}</h3>
+            <p>Central multimídia 9 polegadas</p>
+          </article>)}
+        </div>
+      </section>
       <section className="principles"><span>O ESSENCIAL, NO LUGAR CERTO.</span><p>Tecnologia que não complica.<br /><strong>Uma experiência que faz sentido.</strong></p></section>
       <section className="features section-shell" id="recursos"><div className="section-heading"><div><span className="eyebrow">FEITO PARA O SEU DIA A DIA</span><h2>Menos distrações.<br />Mais conexão.</h2></div><p>Uma interface pensada para deixar o essencial<br className="desktop-break" /> por perto — e o excesso para trás.</p></div><div className="feature-grid">{[{ icon: LayoutDashboard, number: "01", title: "Simples de verdade", text: "Uma tela limpa, com informações claras e atalhos exatamente onde você precisa." }, { icon: Zap, number: "02", title: "Tudo ao seu alcance", text: "Navegação, música e seus aplicativos favoritos reunidos em uma experiência intuitiva." }, { icon: Settings2, number: "03", title: "Com a sua identidade", text: "Cores e detalhes que transformam a central em uma extensão do seu estilo." }].map(({ icon: Icon, number, title, text }) => <article className="feature-card" key={number}><div className="feature-card-top"><span className="feature-icon"><Icon size={24} strokeWidth={1.5} /></span><span className="feature-number">/{number}</span></div><h3>{title}</h3><p>{text}</p><span className="feature-line" /></article>)}</div></section>
       <section className="manifesto section-shell"><div className="manifesto-mark" aria-hidden="true">n↗</div><div><span className="eyebrow">A ESTRADA MUDA. A EXPERIÊNCIA TAMBÉM.</span><h2>Não é só sobre a tela.<br />É sobre o seu caminho.</h2><p>O Nexor nasce de uma ideia simples: a tecnologia deve tornar a sua jornada melhor. Com design intencional, sem excessos e com espaço para o que realmente importa.</p><span className="manifesto-signature"><span /> DESENHADO PARA IR ALÉM</span></div></section>
