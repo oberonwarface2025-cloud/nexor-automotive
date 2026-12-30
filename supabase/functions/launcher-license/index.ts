@@ -35,10 +35,17 @@ Deno.serve(async (req) => {
     if (action === "issue" || action === "list" || action === "revoke") {
       const bearer = req.headers.get("authorization") ?? "";
       const token = bearer.startsWith("Bearer ") ? bearer.slice(7) : "";
+      const authUrl = Deno.env.get("LOVABLE_SUPABASE_URL");
+      const authKey = Deno.env.get("LOVABLE_SUPABASE_PUBLISHABLE_KEY");
       if (!token) return json({ error: "Não autorizado." }, 401);
-      const { data: authData, error: authError } = await db.auth.getUser(token);
-      if (authError || !authData.user) return json({ error: "Sessão inválida." }, 401);
-      const { data: role, error: roleError } = await db.from("user_roles")
+      if (!authUrl || !authKey) {
+        return json({ error: "Configuração de autenticação administrativa ausente no servidor." }, 503);
+      }
+      // Admin login and user_roles live in Lovable Cloud; license records live in the payment Supabase project.
+      const authClient = createClient(authUrl, authKey, { auth: { persistSession: false } });
+      const { data: authData, error: authError } = await authClient.auth.getUser(token);
+      if (authError || !authData.user) return json({ error: "Sessão administrativa inválida ou expirada." }, 401);
+      const { data: role, error: roleError } = await authClient.from("user_roles")
         .select("user_id").eq("user_id", authData.user.id).eq("role", "admin").maybeSingle();
       if (roleError || !role) return json({ error: "Acesso administrativo não autorizado." }, 403);
 
