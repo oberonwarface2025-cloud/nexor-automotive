@@ -1,0 +1,36 @@
+name: Deploy Nexor Launcher license service
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/functions/launcher-license/**"
+      - "supabase/migrations/*nexor_launcher_licenses.sql"
+      - "supabase/config.toml"
+      - ".github/workflows/deploy-launcher-licenses.yml"
+
+jobs:
+  deploy-license-service:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: v2.stable
+      - name: Validate deployment credentials
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          test -n "$SUPABASE_ACCESS_TOKEN" || { echo "::error::Configure SUPABASE_ACCESS_TOKEN in repository Actions secrets."; exit 1; }
+          test -n "$SUPABASE_DB_URL" || { echo "::error::Configure SUPABASE_DB_URL (direct PostgreSQL connection string) in repository Actions secrets."; exit 1; }
+      - name: Apply database migrations
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: supabase db push --db-url "$SUPABASE_DB_URL"
+      - name: Deploy license validation Edge Function
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: supabase functions deploy launcher-license --project-ref ycextgdtqwafdzmbthci --no-verify-jwt
