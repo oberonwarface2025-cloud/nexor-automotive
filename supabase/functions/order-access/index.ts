@@ -31,10 +31,10 @@ const hash = async (value: string) => {
 
 
 const makeLicenseCode = () => {
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const bytes = crypto.getRandomValues(new Uint8Array(20));
-  const raw = [...bytes].map((byte) => alphabet[byte % alphabet.length]).join("");
-  return raw.match(/.{1,5}/g)!.join("-");
+  // Exactly eight numeric digits, matching the launcher activation validator.
+  const value = new Uint32Array(1);
+  crypto.getRandomValues(value);
+  return String(10_000_000 + (value[0] % 90_000_000));
 };
 
 const toBase64 = (bytes: Uint8Array) => {
@@ -66,13 +66,37 @@ async function decryptLicense(value: string, serviceKey: string) {
 }
 async function getOrCreateOrderLicense(db: ReturnType<typeof createClient>, orderId: string, serviceKey: string) {
   const { data: existing, error: readError } = await db.from("launcher_licenses")
-    .select("code_ciphertext").eq("order_reference", orderId).maybeSingle();
+    .select("id,code_ciphertext").eq("order_reference", orderId).maybeSingle();
   if (readError) throw readError;
-  if (existing?.code_ciphertext) return await decryptLicense(String(existing.code_ciphertext), serviceKey);
+  if (existing?.code_ciphertext) {
+    const storedCode = await decryptLicense(String(existing.code_ciphertext), serviceKey);
+    if (/^\\d{8}$/.test(storedCode)) return storedCode;
+
+    // Replace legacy 20-character credentials already created for this order.
+    const replacement = makeLicenseCode();
+    const replacementHash = await hash(replacement);
+    const replacementCiphertext = await encryptLicense(replacement, serviceKey);
+    const { error: replaceError } = await db.from("launcher_licenses").update({
+      code_hash: replacementHash,
+      code_suffix: replacement.slice(-4),
+      code_ciphertext: replacementCiphertext,
+    }).eq("id", existing.id);
+    if (replaceError) throw replaceError;
+    return replacement;
+  }
 
   const code = makeLicenseCode();
   const codeHash = await hash(code);
   const ciphertext = await encryptLicense(code, serviceKey);
+  if (existing?.id) {
+    const { error: replaceError } = await db.from("launcher_licenses").update({
+      code_hash: codeHash,
+      code_suffix: code.slice(-4),
+      code_ciphertext: ciphertext,
+    }).eq("id", existing.id);
+    if (replaceError) throw replaceError;
+    return code;
+  }
   const { error: insertError } = await db.from("launcher_licenses").insert({
     code_hash: codeHash,
     code_suffix: code.slice(-4),
