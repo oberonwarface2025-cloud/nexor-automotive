@@ -8,8 +8,6 @@ export const Route = createFileRoute("/nexor-central/licencas")({
   component: LicensesPage,
 });
 
-const API_URL = "https://ycextgdtqwafdzmbthci.supabase.co";
-const API_KEY = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string;
 type License = { id: string; code_suffix: string; status: "active" | "revoked"; device_hash: string | null; activated_at: string | null; created_at: string; order_reference: string | null; revoked_at: string | null };
 
 function LicensesPage() {
@@ -25,37 +23,21 @@ function LicensesPage() {
   const request = useCallback(async (body: Record<string, unknown>) => {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session?.access_token) throw new Error("Sua sessão expirou. Entre novamente no painel.");
-    if (!API_URL || !API_KEY) throw new Error("Configuração pública do Supabase não encontrada no site.");
-    let response: Response;
-    try {
-      response = await fetch(`${API_URL}/functions/v1/launcher-license`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", apikey: API_KEY, Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify(body),
-      });
-    } catch {
-      throw new Error("Não foi possível conectar ao Supabase. Verifique a internet e tente novamente.");
-    }
-
-    const responseText = await response.text();
-    let result: Record<string, unknown> = {};
-    if (responseText) {
-      try {
-        result = JSON.parse(responseText) as Record<string, unknown>;
-      } catch {
-        if (response.ok) throw new Error("O serviço de licenças respondeu em formato inválido. Verifique a implantação da função no Supabase.");
+    const { data, error: functionError } = await supabase.functions.invoke("launcher-license", { body });
+    if (functionError) {
+      const context = (functionError as Error & { context?: Response }).context;
+      if (context) {
+        const responseText = await context.clone().text().catch(() => "");
+        let serverMessage = "";
+        try {
+          const parsed = JSON.parse(responseText) as Record<string, unknown>;
+          serverMessage = typeof parsed.error === "string" ? parsed.error : typeof parsed.message === "string" ? parsed.message : "";
+        } catch { /* keep the safe status-only diagnostic */ }
+        throw new Error(serverMessage || `Falha ao acessar o serviço de licenças (HTTP ${context.status}).`);
       }
+      throw new Error(functionError.message || "Não foi possível conectar ao serviço de licenças.");
     }
-
-    if (!response.ok) {
-      const serverMessage = typeof result.error === "string" ? result.error
-        : typeof result.message === "string" ? result.message : "";
-      const contentType = response.headers.get("content-type") || "não informado";
-      throw new Error(serverMessage
-        ? `Erro HTTP ${response.status}: ${serverMessage}`
-        : `Erro HTTP ${response.status} ao consultar licenças (resposta: ${contentType}). Verifique a implantação da função launcher-license e as configurações do Supabase.`);
-    }
-    return result;
+    return data as Record<string, unknown>;
   }, []);
 
   const load = useCallback(async () => {
