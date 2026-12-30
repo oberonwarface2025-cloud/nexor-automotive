@@ -22,7 +22,7 @@ const tracks = [
 ];
 
 function Brand({ footer = false }: { footer?: boolean }) {
-  return <a href="#inicio" className={`brand ${footer ? "brand-footer" : ""}`} aria-label="Nexor Launcher — início"><span className="brand-symbol" aria-hidden="true">n<span>↗</span></span><span>nexor<span className="brand-caption">LAUNCHER</span></span></a>;
+  return <a href="#inicio" className={`brand ${footer ? "brand-footer" : ""}`} aria-label="Nexor Launcher — início"><span className="brand-symbol" aria-hidden="true">n</span><span>nexor<span className="brand-caption">LAUNCHER</span></span></a>;
 }
 
 function LauncherPreview({ theme, mode, layout }: { theme: string; mode: "dark" | "light"; layout: number }) {
