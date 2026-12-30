@@ -11,11 +11,12 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ComprarRouteImport } from './routes/comprar'
-import { Route as TesteGratisRouteImport } from './routes/teste-gratis'
-import { Route as NexorCentralIndexRouteImport } from './routes/nexor-central/index'
-import { Route as NexorCentralLoginRouteImport } from './routes/nexor-central/acesso'
 import { Route as MinhaNexorRouteImport } from './routes/minha-nexor'
+import { Route as TesteGratisRouteImport } from './routes/teste-gratis'
+import { Route as AdminLoginRouteImport } from './routes/admin.login'
 import { Route as MinhaNexorAcessoRouteImport } from './routes/minha-nexor/acesso'
+import { Route as NexorCentralIndexRouteImport } from './routes/nexor-central/index'
+import { Route as NexorCentralAcessoRouteImport } from './routes/nexor-central/acesso'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -27,27 +28,32 @@ const ComprarRoute = ComprarRouteImport.update({
   path: '/comprar',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MinhaNexorRoute = MinhaNexorRouteImport.update({
+  id: '/minha-nexor',
+  path: '/minha-nexor',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TesteGratisRoute = TesteGratisRouteImport.update({
   id: '/teste-gratis',
   path: '/teste-gratis',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AdminLoginRoute = AdminLoginRouteImport.update({
+  id: '/admin/login',
+  path: '/admin/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MinhaNexorAcessoRoute = MinhaNexorAcessoRouteImport.update({
+  id: '/acesso',
+  path: '/acesso',
+  getParentRoute: () => MinhaNexorRoute,
 } as any)
 const NexorCentralIndexRoute = NexorCentralIndexRouteImport.update({
   id: '/nexor-central/',
   path: '/nexor-central/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MinhaNexorRoute = MinhaNexorRouteImport.update({
-  id: '/minha-nexor',
-  path: '/minha-nexor',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MinhaNexorAcessoRoute = MinhaNexorAcessoRouteImport.update({
-  id: '/minha-nexor/acesso',
-  path: '/minha-nexor/acesso',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const NexorCentralLoginRoute = NexorCentralLoginRouteImport.update({
+const NexorCentralAcessoRoute = NexorCentralAcessoRouteImport.update({
   id: '/nexor-central/acesso',
   path: '/nexor-central/acesso',
   getParentRoute: () => rootRouteImport,
@@ -56,44 +62,74 @@ const NexorCentralLoginRoute = NexorCentralLoginRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/comprar': typeof ComprarRoute
+  '/minha-nexor': typeof MinhaNexorRouteWithChildren
   '/teste-gratis': typeof TesteGratisRoute
-  '/nexor-central/acesso': typeof NexorCentralLoginRoute
-  '/minha-nexor': typeof MinhaNexorRoute
+  '/admin/login': typeof AdminLoginRoute
   '/minha-nexor/acesso': typeof MinhaNexorAcessoRoute
-  '/minha-nexor': typeof MinhaNexorRoute
-  '/minha-nexor': typeof MinhaNexorRoute
+  '/nexor-central/acesso': typeof NexorCentralAcessoRoute
   '/nexor-central/': typeof NexorCentralIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/comprar': typeof ComprarRoute
+  '/minha-nexor': typeof MinhaNexorRouteWithChildren
   '/teste-gratis': typeof TesteGratisRoute
-  '/nexor-central/acesso': typeof NexorCentralLoginRoute
+  '/admin/login': typeof AdminLoginRoute
+  '/minha-nexor/acesso': typeof MinhaNexorAcessoRoute
+  '/nexor-central/acesso': typeof NexorCentralAcessoRoute
   '/nexor-central': typeof NexorCentralIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/comprar': typeof ComprarRoute
+  '/minha-nexor': typeof MinhaNexorRouteWithChildren
   '/teste-gratis': typeof TesteGratisRoute
-  '/nexor-central/acesso': typeof NexorCentralLoginRoute
+  '/admin/login': typeof AdminLoginRoute
+  '/minha-nexor/acesso': typeof MinhaNexorAcessoRoute
+  '/nexor-central/acesso': typeof NexorCentralAcessoRoute
   '/nexor-central/': typeof NexorCentralIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/comprar' | '/teste-gratis' | '/nexor-central/acesso' | '/nexor-central/' | '/minha-nexor' | '/minha-nexor/acesso'
+  fullPaths:
+    | '/'
+    | '/comprar'
+    | '/minha-nexor'
+    | '/teste-gratis'
+    | '/admin/login'
+    | '/minha-nexor/acesso'
+    | '/nexor-central/acesso'
+    | '/nexor-central/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/comprar' | '/teste-gratis' | '/nexor-central/acesso' | '/nexor-central' | '/minha-nexor' | '/minha-nexor/acesso'
-  id: '__root__' | '/' | '/comprar' | '/teste-gratis' | '/nexor-central/acesso' | '/nexor-central/' | '/minha-nexor'
+  to:
+    | '/'
+    | '/comprar'
+    | '/minha-nexor'
+    | '/teste-gratis'
+    | '/admin/login'
+    | '/minha-nexor/acesso'
+    | '/nexor-central/acesso'
+    | '/nexor-central'
+  id:
+    | '__root__'
+    | '/'
+    | '/comprar'
+    | '/minha-nexor'
+    | '/teste-gratis'
+    | '/admin/login'
+    | '/minha-nexor/acesso'
+    | '/nexor-central/acesso'
+    | '/nexor-central/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ComprarRoute: typeof ComprarRoute
+  MinhaNexorRoute: typeof MinhaNexorRouteWithChildren
   TesteGratisRoute: typeof TesteGratisRoute
-  NexorCentralLoginRoute: typeof NexorCentralLoginRoute
-  MinhaNexorRoute: typeof MinhaNexorRoute
-  MinhaNexorAcessoRoute: typeof MinhaNexorAcessoRoute
+  AdminLoginRoute: typeof AdminLoginRoute
+  NexorCentralAcessoRoute: typeof NexorCentralAcessoRoute
   NexorCentralIndexRoute: typeof NexorCentralIndexRoute
 }
 
@@ -113,12 +149,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ComprarRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/minha-nexor': {
+      id: '/minha-nexor'
+      path: '/minha-nexor'
+      fullPath: '/minha-nexor'
+      preLoaderRoute: typeof MinhaNexorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/teste-gratis': {
       id: '/teste-gratis'
       path: '/teste-gratis'
       fullPath: '/teste-gratis'
       preLoaderRoute: typeof TesteGratisRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/admin/login': {
+      id: '/admin/login'
+      path: '/admin/login'
+      fullPath: '/admin/login'
+      preLoaderRoute: typeof AdminLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/minha-nexor/acesso': {
+      id: '/minha-nexor/acesso'
+      path: '/acesso'
+      fullPath: '/minha-nexor/acesso'
+      preLoaderRoute: typeof MinhaNexorAcessoRouteImport
+      parentRoute: typeof MinhaNexorRoute
     }
     '/nexor-central/': {
       id: '/nexor-central/'
@@ -127,37 +184,35 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NexorCentralIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/minha-nexor': {
-      id: '/minha-nexor'
-      path: '/minha-nexor'
-      fullPath: '/minha-nexor'
-      preLoaderRoute: typeof MinhaNexorRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/minha-nexor/acesso': {
-      id: '/minha-nexor/acesso'
-      path: '/minha-nexor/acesso'
-      fullPath: '/minha-nexor/acesso'
-      preLoaderRoute: typeof MinhaNexorAcessoRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/nexor-central/acesso': {
       id: '/nexor-central/acesso'
       path: '/nexor-central/acesso'
       fullPath: '/nexor-central/acesso'
-      preLoaderRoute: typeof NexorCentralLoginRouteImport
+      preLoaderRoute: typeof NexorCentralAcessoRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
 }
 
+interface MinhaNexorRouteChildren {
+  MinhaNexorAcessoRoute: typeof MinhaNexorAcessoRoute
+}
+
+const MinhaNexorRouteChildren: MinhaNexorRouteChildren = {
+  MinhaNexorAcessoRoute: MinhaNexorAcessoRoute,
+}
+
+const MinhaNexorRouteWithChildren = MinhaNexorRoute._addFileChildren(
+  MinhaNexorRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ComprarRoute: ComprarRoute,
+  MinhaNexorRoute: MinhaNexorRouteWithChildren,
   TesteGratisRoute: TesteGratisRoute,
-  NexorCentralLoginRoute: NexorCentralLoginRoute,
-  MinhaNexorRoute: MinhaNexorRoute,
-  MinhaNexorAcessoRoute: MinhaNexorAcessoRoute,
+  AdminLoginRoute: AdminLoginRoute,
+  NexorCentralAcessoRoute: NexorCentralAcessoRoute,
   NexorCentralIndexRoute: NexorCentralIndexRoute,
 }
 export const routeTree = rootRouteImport

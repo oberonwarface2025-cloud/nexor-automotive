@@ -67,6 +67,22 @@ export type Database = {
         }
         Relationships: []
       }
+      commerce_settings: {
+        Row: {
+          id: string
+          sales_enabled: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          sales_enabled?: boolean
+        }
+        Update: {
+          id?: string
+          sales_enabled?: boolean
+        }
+        Relationships: []
+      }
       customers: {
         Row: {
           created_at: string
@@ -429,6 +445,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      apply_verified_payment: {
+        Args: {
+          _amount: number
+          _currency: string
+          _live: boolean
+          _order_id: string
+          _payment_id: string
+          _status: string
+        }
+        Returns: string
+      }
       get_admin_dashboard: { Args: Record<PropertyKey, never>; Returns: Json }
       has_role: {
         Args: {
@@ -436,6 +463,10 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      issue_private_download: {
+        Args: { _order_id: string; _renew?: boolean; _token_hash: string }
+        Returns: string
       }
       publish_product_version: {
         Args: { _version_id: string }

@@ -120,6 +120,7 @@ Deno.serve(async (req) => {
 
       const pix = await loadPixData(mpToken, String(order.mp_payment_id));
       const payment = pix.payment;
+      if (!payment) return reply(req, { error: "Não foi possível recuperar o pagamento." }, 502);
       const matches =
         String(payment.external_reference ?? "") === String(order.id) &&
         Math.round(Number(payment.transaction_amount ?? 0) * 100) === order.amount_cents &&

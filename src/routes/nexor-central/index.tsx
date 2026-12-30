@@ -17,8 +17,8 @@ export const Route = createFileRoute("/nexor-central/")({
 
 const ADMIN_EMAIL = "weltomtavares01@gmail.com";
 const PRODUCT_ID = "8cf38205-0f40-4e02-a7cc-d64e4c880b9e";
-const PAYMENT_SUPABASE_URL = import.meta.env.VITE_PAYMENT_SUPABASE_URL as string;
-const PAYMENT_SUPABASE_KEY = import.meta.env.VITE_PAYMENT_SUPABASE_PUBLISHABLE_KEY as string;
+const PAYMENT_SUPABASE_URL = import.meta.env["VITE_PAYMENT_SUPABASE_URL"] as string;
+const PAYMENT_SUPABASE_KEY = import.meta.env["VITE_PAYMENT_SUPABASE_PUBLISHABLE_KEY"] as string;
 
 async function paymentAdminRequest(method: "GET" | "POST", priceCents?: number) {
   const { data: { session } } = await supabase.auth.getSession();

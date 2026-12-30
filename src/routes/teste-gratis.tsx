@@ -25,7 +25,7 @@ function TrialPage() {
 
   useEffect(() => {
     let alive = true;
-    supabase.from("trial_config" as never).select("apk_path,file_name,active").eq("id", "main").maybeSingle()
+    Promise.resolve(supabase.from("trial_config" as never).select("apk_path,file_name,active").eq("id", "main").maybeSingle())
       .then(({ data, error: cause }) => {
         if (!alive) return;
         if (cause) throw cause;
