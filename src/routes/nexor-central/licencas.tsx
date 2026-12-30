@@ -23,21 +23,31 @@ function LicensesPage() {
   const request = useCallback(async (body: Record<string, unknown>) => {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session?.access_token) throw new Error("Sua sessão expirou. Entre novamente no painel.");
-    const { data, error: functionError } = await supabase.functions.invoke("launcher-license", { body });
-    if (functionError) {
-      const context = (functionError as Error & { context?: Response }).context;
-      if (context) {
-        const responseText = await context.clone().text().catch(() => "");
-        let serverMessage = "";
-        try {
-          const parsed = JSON.parse(responseText) as Record<string, unknown>;
-          serverMessage = typeof parsed.error === "string" ? parsed.error : typeof parsed.message === "string" ? parsed.message : "";
-        } catch { /* keep the safe status-only diagnostic */ }
-        throw new Error(serverMessage || `Falha ao acessar o serviço de licenças (HTTP ${context.status}).`);
-      }
-      throw new Error(functionError.message || "Não foi possível conectar ao serviço de licenças.");
+    const endpoint = import.meta.env["VITE_PAYMENT_SUPABASE_URL"] as string | undefined;
+    const apiKey = import.meta.env["VITE_PAYMENT_SUPABASE_PUBLISHABLE_KEY"] as string | undefined;
+    if (!endpoint || !apiKey) {
+      throw new Error("Serviço de licenças não configurado. Verifique as variáveis públicas do backend de pagamentos.");
     }
-    return data as Record<string, unknown>;
+    let response: Response;
+    try {
+      response = await fetch(`${endpoint.replace(/\\/+$/, "")}/functions/v1/launcher-license`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: apiKey,
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify(body),
+      });
+    } catch {
+      throw new Error("Não foi possível conectar ao serviço de licenças. Verifique sua internet e tente novamente.");
+    }
+    const result = await response.json().catch(() => ({})) as Record<string, unknown>;
+    if (!response.ok) {
+      const message = typeof result.error === "string" ? result.error : `Falha ao acessar o serviço de licenças (HTTP ${response.status}).`;
+      throw new Error(message);
+    }
+    return result;
   }, []);
 
   const load = useCallback(async () => {
