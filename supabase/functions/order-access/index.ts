@@ -347,57 +347,17 @@ Deno.serve(async (req) => {
       });
     }
 
-    diagnosticStage = "load_product";
-    const { data: product, error: productError } = await db
-      .from("products")
-      .select("current_version_id")
-      .eq("id", order.product_id)
-      .single();
-
-    if (productError) throw productError;
-
-    if (!product?.current_version_id) {
-      return reply(req, {
-        status: "approved",
-        approved: true,
-        download_url: null,
-        download_message: "Pagamento confirmado. A versão oficial ainda não está publicada.",
-      });
-    }
-
-    diagnosticStage = "load_published_version";
-    const { data: version, error: versionError } = await db
-      .from("product_versions")
-      .select("storage_path,file_name")
-      .eq("id", product.current_version_id)
-      .eq("product_id", order.product_id)
-      .eq("status", "published")
-      .maybeSingle();
-
-    if (versionError) throw versionError;
-    if (!version) {
-      return reply(req, {
-        status: "approved",
-        approved: true,
-        download_url: null,
-        download_message: "Pagamento confirmado. A versão oficial ainda não está publicada.",
-      });
-    }
-
+    // O APK oficial é o mesmo arquivo já publicado para o teste grátis.
+    // O bucket de teste é público; a confirmação do pedido continua sendo
+    // validada acima pelo Mercado Pago antes de revelar este endereço.
     diagnosticStage = "create_download_link";
-    const { data: signed, error: signedError } = await db.storage
-      .from("nexor-apk")
-      .createSignedUrl(version.storage_path, 900, {
-        download: version.file_name,
-      });
-
-    if (signedError) throw signedError;
+    const downloadUrl = "https://c--75e461f2-a468-4774-8850-8f9830e13ddd-prod.lovable.cloud/storage/v1/object/public/nexor-trial-apk/trial/1798582997572-Launcher-V1-0-ATT-d33086a.apk?download=Launcher-V1-0-ATT-d33086a.apk";
 
     return reply(req, {
       status: "approved",
       approved: true,
-      download_url: signed.signedUrl,
-      download_expires_in: 900,
+      download_url: downloadUrl,
+      download_expires_in: null,
     });
   } catch (error) {
     console.error("order-access: falha ao consultar pedido", {
