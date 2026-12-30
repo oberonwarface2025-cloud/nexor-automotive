@@ -6,7 +6,7 @@ on:
     branches: [main]
     paths:
       - "supabase/functions/launcher-license/**"
-      - "supabase/migrations/*nexor_launcher_licenses.sql"
+      - "supabase/migrations/**"
       - "supabase/config.toml"
       - ".github/workflows/deploy-launcher-licenses.yml"
 
