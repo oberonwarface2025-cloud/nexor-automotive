@@ -26,13 +26,35 @@ function LicensesPage() {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session?.access_token) throw new Error("Sua sessão expirou. Entre novamente no painel.");
     if (!API_URL || !API_KEY) throw new Error("Configuração pública do Supabase não encontrada no site.");
-    const response = await fetch(`${API_URL}/functions/v1/launcher-license`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", apikey: API_KEY, Authorization: `Bearer ${session.access_token}` },
-      body: JSON.stringify(body),
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error || "Falha ao acessar o serviço de licenças.");
+    let response: Response;
+    try {
+      response = await fetch(`${API_URL}/functions/v1/launcher-license`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: API_KEY, Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify(body),
+      });
+    } catch {
+      throw new Error("Não foi possível conectar ao Supabase. Verifique a internet e tente novamente.");
+    }
+
+    const responseText = await response.text();
+    let result: Record<string, unknown> = {};
+    if (responseText) {
+      try {
+        result = JSON.parse(responseText) as Record<string, unknown>;
+      } catch {
+        if (response.ok) throw new Error("O serviço de licenças respondeu em formato inválido. Verifique a implantação da função no Supabase.");
+      }
+    }
+
+    if (!response.ok) {
+      const serverMessage = typeof result.error === "string" ? result.error
+        : typeof result.message === "string" ? result.message : "";
+      const contentType = response.headers.get("content-type") || "não informado";
+      throw new Error(serverMessage
+        ? `Erro HTTP ${response.status}: ${serverMessage}`
+        : `Erro HTTP ${response.status} ao consultar licenças (resposta: ${contentType}). Verifique a implantação da função launcher-license e as configurações do Supabase.`);
+    }
     return result;
   }, []);
 
