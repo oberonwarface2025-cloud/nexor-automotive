@@ -250,7 +250,6 @@ Deno.serve(async (req) => {
               { id: "ticket" },
               { id: "bank_transfer" },
               { id: "atm" },
-              { id: "account_money" },
             ],
           },
         }),
