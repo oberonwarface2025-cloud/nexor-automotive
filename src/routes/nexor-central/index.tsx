@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, BarChart3, Box, CheckCircle2, CircleDollarSign, CreditCard, Download, FileClock, LayoutDashboard, LogOut, Package, Save, Settings2, ShoppingBag, Upload, Users, LoaderCircle, ShieldCheck } from "lucide-react";
+import { ArrowLeft, BarChart3, Box, CheckCircle2, CircleDollarSign, CreditCard, Download, FileClock, LayoutDashboard, LogOut, Package, Save, Settings2, ShoppingBag, Upload, Users, LoaderCircle, ShieldCheck, KeyRound } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import type { User } from "@supabase/supabase-js";
 import type { Tables } from "@/integrations/supabase/types";
@@ -262,6 +262,7 @@ function AdminDashboard() {
         <Link to="/" className="mb-12 flex items-center gap-3"><span className="text-3xl font-bold tracking-tighter">n↗</span><span className="text-sm font-semibold tracking-wide">NEXOR <small className="block text-[9px] font-normal tracking-[.2em] text-white/35">ADMIN</small></span></Link>
         <p className="mb-3 px-3 text-[10px] tracking-[.18em] text-white/30">GERENCIAMENTO</p>
         <nav className="space-y-1">{menu.map(({ id, label, icon: Icon }) => <button key={id} type="button" onClick={() => { setSection(id); setNotice(""); setError(""); }} className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-xs transition ${section === id ? "bg-white/10 text-white" : "text-white/45 hover:bg-white/[0.04] hover:text-white"}`}><Icon size={16} />{label}</button>)}</nav>
+        <Link to="/nexor-central/licencas" className="mt-2 flex items-center gap-3 rounded-lg px-3 py-3 text-xs text-white/45 transition hover:bg-white/[0.04] hover:text-white"><KeyRound size={16}/>Licenças</Link>
         <div className="mt-auto border-t border-white/[0.07] pt-4"><button onClick={signOut} className="flex items-center gap-3 px-3 py-2 text-xs text-white/40 hover:text-white"><LogOut size={16} /> Sair da conta</button></div>
       </aside>
       <section className="mx-auto max-w-7xl px-5 py-7 sm:px-8 lg:ml-64 lg:px-10">
@@ -269,7 +270,7 @@ function AdminDashboard() {
           <div><Link to="/" className="mb-3 inline-flex items-center gap-2 text-xs text-white/35 hover:text-white"><ArrowLeft size={14} /> Site Nexor</Link><h1 className="text-2xl font-medium tracking-tight">{menu.find((item) => item.id === section)?.label}</h1><p className="mt-1 text-xs text-white/40">Conectado como {user.email}</p></div>
           <button onClick={signOut} className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-4 py-2.5 text-xs text-white/60 hover:bg-white/5"><LogOut size={14} /> Sair</button>
         </header>
-        <div className="mt-5 flex gap-2 overflow-x-auto lg:hidden">{menu.map(({ id, label }) => <button key={id} onClick={() => setSection(id)} className={`shrink-0 rounded-lg px-3 py-2 text-xs ${section === id ? "bg-white text-black" : "border border-white/10 text-white/55"}`}>{label}</button>)}</div>
+        <div className="mt-5 flex gap-2 overflow-x-auto lg:hidden">{menu.map(({ id, label }) => <button key={id} onClick={() => setSection(id)} className={`shrink-0 rounded-lg px-3 py-2 text-xs ${section === id ? "bg-white text-black" : "border border-white/10 text-white/55"}`}>{label}</button>)}<Link to="/nexor-central/licencas" className="shrink-0 rounded-lg border border-white/10 px-3 py-2 text-xs text-white/55">Licenças</Link></div>
         {error && <div role="alert" className="mt-6 rounded-xl border border-red-400/20 bg-red-400/[0.06] p-4 text-xs leading-5 text-red-100">{error}</div>}
         {notice && <div role="status" className="mt-6 rounded-xl border border-emerald-300/20 bg-emerald-300/[0.06] p-4 text-xs leading-5 text-emerald-100">{notice}</div>}
 
