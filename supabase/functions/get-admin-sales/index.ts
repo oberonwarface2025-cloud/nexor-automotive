@@ -61,7 +61,7 @@ Deno.serve(async (req) => {
     const authorization = await isAuthorizedAdmin(req);
     if (!authorization.ok) {
       console.warn("get-admin-sales authorization:", authorization.reason);
-      return reply(req, { error: "Acesso administrativo não autorizado." }, 401);
+      return reply(req, { error: "Acesso administrativo não autorizado.", detail: authorization.reason }, 401);
     }
 
     const paymentUrl = Deno.env.get("SUPABASE_URL");
