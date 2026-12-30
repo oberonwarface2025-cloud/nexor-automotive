@@ -61,8 +61,8 @@ function LicensesPage() {
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) throw new Error("Entre no Nexor Central para continuar.");
-        const { data: role } = await supabase.from("user_roles").select("user_id").eq("user_id", session.user.id).eq("role", "admin").maybeSingle();
-        if (!role) throw new Error("Acesso administrativo não autorizado.");
+        // The admin role is verified by the license Edge Function against the Lovable auth project.
+        // Do not query user_roles through the payment Supabase client here.
         if (alive) { setAuthorized(true); await load(); }
       } catch (e) { if (alive) setError(e instanceof Error ? e.message : "Não foi possível carregar as licenças."); }
     })();
