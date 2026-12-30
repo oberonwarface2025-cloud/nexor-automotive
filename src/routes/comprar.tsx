@@ -94,8 +94,28 @@ function PurchasePage() {
       .finally(() => { if (active) setLoading(false); });
     const queryParams = new URLSearchParams(window.location.search);
     const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-    const id = queryParams.get("order_id") ?? hashParams.get("order_id") ?? "";
-    const token = queryParams.get("access_token") ?? hashParams.get("access_token") ?? "";
+    const queryOrderId = queryParams.get("order_id") ?? "";
+    const queryAccessToken = queryParams.get("access_token") ?? "";
+    const hashOrderId = hashParams.get("order_id") ?? "";
+    const hashAccessToken = hashParams.get("access_token") ?? "";
+
+    // O Checkout Pro retorna nesta URL dentro do popup. Fecha somente a janela
+    // secundária; a página principal permanece aberta e continua consultando o pedido.
+    if (queryOrderId && queryAccessToken && !hashOrderId && !hashAccessToken) {
+      try {
+        window.opener?.postMessage(
+          { type: "nexor-payment-popup-return", order_id: queryOrderId },
+          window.location.origin,
+        );
+      } catch {
+        // A confirmação também é acompanhada pelo polling da página principal.
+      }
+      window.close();
+      return () => { active = false; };
+    }
+
+    const id = queryOrderId || hashOrderId;
+    const token = queryAccessToken || hashAccessToken;
     if (id && token) {
       setOrderId(id); setAccessToken(token);
       void checkOrder(id, token);
@@ -116,6 +136,23 @@ function PurchasePage() {
     : "A definir";
 
   async function startCheckout(method: "pix" | "card") {
+    // Abrir a janela diretamente no clique evita que o navegador bloqueie o popup
+    // depois da chamada assíncrona ao servidor.
+    const cardPopup = method === "card"
+      ? window.open("about:blank", "_blank", "popup=yes,width=520,height=760,resizable=yes,scrollbars=yes")
+      : null;
+
+    if (method === "card" && !cardPopup) {
+      setError("O navegador bloqueou a janela de pagamento. Permita pop-ups para este site e tente novamente.");
+      return;
+    }
+
+    if (cardPopup) {
+      cardPopup.document.title = "Pagamento seguro | Nexor";
+      cardPopup.document.body.innerHTML =
+        '<main style="font-family:Arial,sans-serif;background:#0b0c0e;color:#f2f2f0;min-height:100vh;display:grid;place-items:center;text-align:center;padding:24px"><div><h2>Preparando pagamento seguro</h2><p style="color:#aaa">Você será direcionado ao ambiente protegido do Mercado Pago.</p></div></main>';
+    }
+
     setBusy(true); setError(""); setCheckout(null); setOrderStatus(null);
     try {
       const { data, error: invokeError } = await paymentSupabase.functions.invoke("create-checkout", { body: { email, method } });
@@ -139,12 +176,17 @@ function PurchasePage() {
       window.history.replaceState(null, "", `/comprar#order_id=${encodeURIComponent(result.order_id)}&access_token=${encodeURIComponent(result.access_token)}`);
       if (result.method === "card") {
         if (!result.checkout_url) throw new Error("O Mercado Pago não retornou o endereço do checkout.");
-        window.location.assign(result.checkout_url);
+        if (!cardPopup || cardPopup.closed) {
+          throw new Error("A janela de pagamento foi fechada antes de abrir o Mercado Pago. Tente novamente.");
+        }
+        cardPopup.location.href = result.checkout_url;
+        cardPopup.focus();
       } else {
         setCheckout(result);
         void checkOrder(result.order_id, result.access_token);
       }
     } catch (cause) {
+      if (cardPopup && !cardPopup.closed) cardPopup.close();
       setError(cause instanceof Error ? cause.message : "Não foi possível iniciar o pagamento.");
     } finally { setBusy(false); }
   }
