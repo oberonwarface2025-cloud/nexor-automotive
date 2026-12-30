@@ -63,7 +63,7 @@ Deno.serve(async (req) => {
     if (!orderId || !accessToken || !cardToken || !paymentMethodId) {
       return reply(req, { error: "Dados do pagamento incompletos. Confira os dados do cartão e tente novamente." }, 400);
     }
-    if (!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(paymentAttemptId)) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(paymentAttemptId)) {
       return reply(req, { error: "Não foi possível identificar esta tentativa de pagamento. Tente novamente." }, 400);
     }
     if (!Number.isInteger(installments) || installments < 1 || installments > 24) {
