@@ -81,13 +81,13 @@ function Index() {
         </div>
         <div className="roadstar-layout-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))", gap: "28px", alignItems: "start" }}>
           {[
-            { label: "Layout 1", src: "https://i.ibb.co/7J7Pk33J/Imagem-do-Chat-GPT-30-de-dez-de-2026-09-56-34.webp" },
-            { label: "Layout 2", src: "https://i.ibb.co/CpNxKrJJ/Imagem-do-Chat-GPT-30-de-dez-de-2026-09-56-15.webp" },
-            { label: "Layout 3", src: "https://i.ibb.co/KpNYBQ3P/Imagem-do-Chat-GPT-30-de-dez-de-2026-09-56-03.webp" },
-          ].map(({ label, src }) => <article className="roadstar-layout-card" key={label} style={{ minWidth: 0, textAlign: "center" }}>
+            { label: "Layout 1", src: "https://i.ibb.co/7J7Pk33J/Imagem-do-Chat-GPT-30-de-dez-de-2026-09-56-34.webp", screen: { left: "8.82%", top: "5.4%", width: "83.18%", height: "90.1%" } },
+            { label: "Layout 2", src: "https://i.ibb.co/CpNxKrJJ/Imagem-do-Chat-GPT-30-de-dez-de-2026-09-56-15.webp", screen: { left: "8.82%", top: "5.4%", width: "83.18%", height: "90.1%" } },
+            { label: "Layout 3", src: "https://i.ibb.co/KpNYBQ3P/Imagem-do-Chat-GPT-30-de-dez-de-2026-09-56-03.webp", screen: { left: "8.82%", top: "5.4%", width: "83.18%", height: "90.1%" } },
+          ].map(({ label, src, screen }) => <article className="roadstar-layout-card" key={label} style={{ minWidth: 0, textAlign: "center" }}>
             <div className="roadstar-unit" style={{ position: "relative", width: "100%", maxWidth: "560px", margin: "0 auto", lineHeight: 0 }}>
               <img src="https://www.roadstarbrasil.com.br/images/produtos/918/rs918brproline.png" alt="Painel frontal original da central Roadstar RS-918BR Pro Line" loading="lazy" style={{ display: "block", width: "100%", height: "auto", position: "relative", zIndex: 1 }} />
-              <div className="roadstar-screen-overlay" style={{ position: "absolute", zIndex: 3, left: "8.82%", top: "6.46%", width: "83.18%", height: "86.04%", overflow: "hidden", borderRadius: "1px", background: "#000000" }}>
+              <div className="roadstar-screen-overlay" style={{ position: "absolute", zIndex: 3, ...screen, overflow: "hidden", borderRadius: "1px", background: "#000000" }}>
                 <img src={src} alt={label + " Nexor Launcher aplicado na tela da Roadstar RS-918BR"} loading="lazy" style={{ display: "block", width: "100%", height: "100%", objectFit: "fill", objectPosition: "center", background: "#000000" }} />
               </div>
             </div>
