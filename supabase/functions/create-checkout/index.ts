@@ -272,11 +272,32 @@ Deno.serve(async (req) => {
 
     const mp = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const detail = String(mp.message ?? mp.error ?? "Falha ao criar pagamento no Mercado Pago.").slice(0, 500);
+      const causeList = Array.isArray(mp.cause) ? mp.cause : [];
+      const causeDetails = causeList
+        .map((item: Record<string, unknown>) => String(item.description ?? item.code ?? "").trim())
+        .filter(Boolean)
+        .join(" | ");
+      const detail = String(causeDetails || mp.message || mp.error || "Falha ao criar pagamento no Mercado Pago.")
+        .replace(/[\\r\\n]+/g, " ")
+        .slice(0, 450);
+      console.error("create-checkout: Mercado Pago recusou a cobrança Pix", {
+        order_id: order.id,
+        http_status: response.status,
+        mp_error: String(mp.error ?? "").slice(0, 120),
+        mp_message: String(mp.message ?? "").slice(0, 250),
+        mp_cause: causeList.slice(0, 5).map((item: Record<string, unknown>) => ({
+          code: String(item.code ?? "").slice(0, 80),
+          description: String(item.description ?? "").slice(0, 250),
+          data: String(item.data ?? "").slice(0, 120),
+        })),
+      });
       await db.from("orders")
-        .update({ status: "rejected", status_detail: detail })
+        .update({ status: "rejected", status_detail: ("MP HTTP " + response.status + ": " + detail).slice(0, 500) })
         .eq("id", order.id);
-      return reply(req, { error: "O Mercado Pago não conseguiu iniciar a cobrança. Tente novamente." }, 502);
+      return reply(req, {
+        error: "Mercado Pago recusou a cobrança (HTTP " + response.status + "): " + detail,
+        payment_error_code: String(mp.error ?? "").slice(0, 120) || null,
+      }, 502);
     }
 
     if (method === "pix") {
