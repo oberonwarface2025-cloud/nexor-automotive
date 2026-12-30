@@ -3,7 +3,6 @@ create table if not exists public.launcher_licenses (
   id uuid primary key default gen_random_uuid(),
   code_hash text not null unique check (code_hash ~ '^[a-f0-9]{64}$'),
   code_suffix text not null check (char_length(code_suffix) = 4),
-  code_ciphertext text,
   status text not null default 'active' check (status in ('active','revoked')),
   device_hash text,
   activated_at timestamptz,
