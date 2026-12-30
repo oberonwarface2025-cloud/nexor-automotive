@@ -86,16 +86,14 @@ function Index() {
             { label: "Layout 2", src: "https://i.ibb.co/CpNxKrJJ/Imagem-do-Chat-GPT-30-de-dez-de-2026-09-56-15.webp" },
             { label: "Layout 3", src: "https://i.ibb.co/KpNYBQ3P/Imagem-do-Chat-GPT-30-de-dez-de-2026-09-56-03.webp" },
           ].map(({ label, src }) => <article className="roadstar-layout-card" key={label} style={{ minWidth: 0, textAlign: "center" }}>
-            <div className="roadstar-unit" style={{ position: "relative", padding: "19px", borderRadius: "26px", background: "linear-gradient(145deg,#aeb5bb 0%,#555d64 10%,#20262b 24%,#080a0c 72%,#41484e 100%)", border: "2px solid #899198", boxShadow: "0 22px 46px rgba(0,0,0,.48), inset 0 2px 2px rgba(255,255,255,.42), inset 0 -3px 5px rgba(0,0,0,.8)" }}>
-              <div className="roadstar-bezel" style={{ position: "relative", padding: "13px 13px 29px", borderRadius: "13px", background: "linear-gradient(145deg,#111518,#020304 55%,#252b30)", border: "2px solid #697178", boxShadow: "inset 0 2px 5px rgba(255,255,255,.13), 0 2px 5px rgba(0,0,0,.65)" }}>
-                <div className="roadstar-screen" style={{ width: "100%", aspectRatio: "16 / 9", overflow: "hidden", background: "#080a0c", borderRadius: "3px", boxShadow: "0 0 0 1px #202326" }}><img src={src} alt={label + " Nexor Launcher na central multimídia"} loading="lazy" style={{ display: "block", width: "100%", height: "100%", objectFit: "cover" }} /></div>
-                <span className="roadstar-brand" style={{ display: "block", marginTop: "7px", color: "#aeb3b8", fontSize: "8px", fontWeight: 700, letterSpacing: "2px" }}>ROADSTAR</span>
-                <span className="roadstar-model" style={{ position: "absolute", right: "10px", bottom: "5px", color: "#777d82", fontSize: "7px", letterSpacing: "1px" }}>9” ANDROID</span>
+            <div className="roadstar-unit" style={{ position: "relative", width: "100%", maxWidth: "560px", margin: "0 auto", lineHeight: 0 }}>
+              <img src="https://www.roadstarbrasil.com.br/images/produtos/918/rs918brproline.png" alt="Painel frontal original da central Roadstar RS-918BR Pro Line" loading="lazy" style={{ display: "block", width: "100%", height: "auto", position: "relative", zIndex: 1 }} />
+              <div className="roadstar-screen-overlay" style={{ position: "absolute", zIndex: 2, left: "8.9%", top: "1.5%", width: "86.7%", height: "92.7%", overflow: "hidden", borderRadius: "2px", background: "#080a0c" }}>
+                <img src={src} alt={label + " Nexor Launcher aplicado na tela da Roadstar RS-918BR"} loading="lazy" style={{ display: "block", width: "100%", height: "100%", objectFit: "fill" }} />
               </div>
-              <div className="roadstar-side-detail" aria-hidden="true" style={{ display: "flex", justifyContent: "center", gap: "5px", paddingTop: "8px" }}><span style={{ width: "4px", height: "4px", borderRadius: "50%", background: "#62686d" }} /><span style={{ width: "4px", height: "4px", borderRadius: "50%", background: "#62686d" }} /><span style={{ width: "4px", height: "4px", borderRadius: "50%", background: "#62686d" }} /></div>
             </div>
-            <h3 style={{ margin: "18px 0 4px", fontSize: "16px", fontWeight: 600 }}>{label}</h3>
-            <p style={{ margin: 0, color: "#92979c", fontSize: "13px" }}>Central multimídia 9 polegadas</p>
+            <h3 style={{ margin: "18px 0 4px", fontSize: "16px", fontWeight: 600, lineHeight: 1.3 }}>{label}</h3>
+            <p style={{ margin: 0, color: "#92979c", fontSize: "13px", lineHeight: 1.4 }}>Roadstar RS-918BR Pro Line · Tela 9 polegadas</p>
           </article>)}
         </div>
       </section>
