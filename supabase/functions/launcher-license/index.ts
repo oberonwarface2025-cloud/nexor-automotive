@@ -13,10 +13,10 @@ const sha256 = async (value: string) => {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 };
 const makeCode = () => {
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const bytes = crypto.getRandomValues(new Uint8Array(20));
-  const raw = [...bytes].map((b) => alphabet[b % alphabet.length]).join("");
-  return raw.match(/.{1,5}/g)!.join("-");
+  // Eight numeric digits; use a cryptographically secure random value.
+  const value = new Uint32Array(1);
+  crypto.getRandomValues(value);
+  return String(10_000_000 + (value[0] % 90_000_000));
 };
 
 Deno.serve(async (req) => {
@@ -85,7 +85,7 @@ Deno.serve(async (req) => {
     if (action !== "activate" && action !== "check") return json({ error: "Ação inválida." }, 400);
     const code = String(body?.license_id ?? "").trim().toUpperCase();
     const installationId = String(body?.installation_id ?? "").trim();
-    if (!/^[A-HJ-NP-Z2-9]{5}(?:-[A-HJ-NP-Z2-9]{5}){3}$/.test(code) ||
+    if (!/^\d{8}$/.test(code) ||
         installationId.length < 24 || installationId.length > 160) {
       return json({ ok: false, reason: "invalid" }, 400);
     }
