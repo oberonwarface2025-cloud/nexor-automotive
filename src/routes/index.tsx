@@ -88,7 +88,7 @@ function Index() {
           ].map(({ label, src }) => <article className="roadstar-layout-card" key={label} style={{ minWidth: 0, textAlign: "center" }}>
             <div className="roadstar-unit" style={{ position: "relative", width: "100%", maxWidth: "560px", margin: "0 auto", lineHeight: 0 }}>
               <img src="https://www.roadstarbrasil.com.br/images/produtos/918/rs918brproline.png" alt="Painel frontal original da central Roadstar RS-918BR Pro Line" loading="lazy" style={{ display: "block", width: "100%", height: "auto", position: "relative", zIndex: 1 }} />
-              <div className="roadstar-screen-overlay" style={{ position: "absolute", zIndex: 2, left: "8.82%", top: "1.67%", width: "83.18%", height: "90.83%", overflow: "hidden", borderRadius: "1px", background: "#080a0c" }}>
+              <div className="roadstar-screen-overlay" style={{ position: "absolute", zIndex: 2, left: "8.82%", top: "1.67%", width: "83.18%", height: "98.33%", overflow: "hidden", borderRadius: "1px", background: "#080a0c" }}>
                 <img src={src} alt={label + " Nexor Launcher aplicado na tela da Roadstar RS-918BR"} loading="lazy" style={{ display: "block", width: "100%", height: "100%", objectFit: "contain", objectPosition: "center", background: "#080a0c" }} />
               </div>
             </div>
