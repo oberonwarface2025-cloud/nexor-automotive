@@ -80,22 +80,22 @@ function Index() {
           <div><span className="eyebrow">NEXOR NO SEU PAINEL</span><h2>Feita para a sua<br />central multimídia.</h2></div>
           <p>Veja os três layouts da Nexor apresentados em uma central de 9 polegadas, com proporção horizontal 1024 × 600.</p>
         </div>
-        <div className="roadstar-layout-grid">
+        <div className="roadstar-layout-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))", gap: "28px", alignItems: "start" }}>
           {[
             { label: "Layout 1", src: "https://i.ibb.co/7J7Pk33J/Imagem-do-Chat-GPT-30-de-dez-de-2026-09-56-34.webp" },
             { label: "Layout 2", src: "https://i.ibb.co/CpNxKrJJ/Imagem-do-Chat-GPT-30-de-dez-de-2026-09-56-15.webp" },
             { label: "Layout 3", src: "https://i.ibb.co/KpNYBQ3P/Imagem-do-Chat-GPT-30-de-dez-de-2026-09-56-03.webp" },
-          ].map(({ label, src }) => <article className="roadstar-layout-card" key={label}>
-            <div className="roadstar-unit">
-              <div className="roadstar-bezel">
-                <div className="roadstar-screen"><img src={src} alt={label + " Nexor Launcher na central multimídia"} loading="lazy" /></div>
-                <span className="roadstar-brand">ROADSTAR</span>
-                <span className="roadstar-model">9” ANDROID</span>
+          ].map(({ label, src }) => <article className="roadstar-layout-card" key={label} style={{ minWidth: 0, textAlign: "center" }}>
+            <div className="roadstar-unit" style={{ position: "relative", padding: "13px", borderRadius: "22px", background: "linear-gradient(145deg,#34383c,#090a0c 35%,#191b1e 70%,#050607)", border: "1px solid #45494d", boxShadow: "0 18px 38px rgba(0,0,0,.35), inset 0 1px 1px rgba(255,255,255,.18)" }}>
+              <div className="roadstar-bezel" style={{ position: "relative", padding: "10px 10px 20px", borderRadius: "12px", background: "#030405", border: "1px solid #55595d" }}>
+                <div className="roadstar-screen" style={{ width: "100%", aspectRatio: "16 / 9", overflow: "hidden", background: "#080a0c", borderRadius: "3px", boxShadow: "0 0 0 1px #202326" }}><img src={src} alt={label + " Nexor Launcher na central multimídia"} loading="lazy" style={{ display: "block", width: "100%", height: "100%", objectFit: "cover" }} /></div>
+                <span className="roadstar-brand" style={{ display: "block", marginTop: "7px", color: "#aeb3b8", fontSize: "8px", fontWeight: 700, letterSpacing: "2px" }}>ROADSTAR</span>
+                <span className="roadstar-model" style={{ position: "absolute", right: "10px", bottom: "5px", color: "#777d82", fontSize: "7px", letterSpacing: "1px" }}>9” ANDROID</span>
               </div>
-              <div className="roadstar-side-detail" aria-hidden="true"><span /><span /><span /></div>
+              <div className="roadstar-side-detail" aria-hidden="true" style={{ display: "flex", justifyContent: "center", gap: "5px", paddingTop: "8px" }}><span style={{ width: "4px", height: "4px", borderRadius: "50%", background: "#62686d" }} /><span style={{ width: "4px", height: "4px", borderRadius: "50%", background: "#62686d" }} /><span style={{ width: "4px", height: "4px", borderRadius: "50%", background: "#62686d" }} /></div>
             </div>
-            <h3>{label}</h3>
-            <p>Central multimídia 9 polegadas</p>
+            <h3 style={{ margin: "18px 0 4px", fontSize: "16px", fontWeight: 600 }}>{label}</h3>
+            <p style={{ margin: 0, color: "#92979c", fontSize: "13px" }}>Central multimídia 9 polegadas</p>
           </article>)}
         </div>
       </section>
