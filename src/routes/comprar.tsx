@@ -6,7 +6,143 @@ import { paymentSupabase } from "@/integrations/supabase/payment-client";
 import type { Tables } from "@/integrations/supabase/types";
 
 type PublicProduct = Pick<Tables<"products">, "name" | "description" | "price_cents" | "currency" | "active">;
-type Checkout = { method: "pix"; order_id: string; access_token: string; qr_code: string | null; qr_code_base64: string | null; qr_error?: boolean; status?: string } | { method: "card"; checkout_url: string; order_id: string; access_token: string };
+type Checkout = { method: "pix"; order_id: string; access_token: string; qr_code: string | null; qr_code_base64: string | null; qr_error?: boolean; status?: string } | { method: "card"; amount: number; description: string; order_id: string; access_token: string };
+type CardPaymentResult = { id: string | number; status: string; status_detail?: string | null; live_mode?: boolean | null };
+type MercadoPagoBrickController = { unmount: () => void | Promise<void> };
+type MercadoPagoBrickBuilder = {
+  create: (
+    brick: string,
+    containerId: string,
+    settings: {
+      initialization: { amount: number };
+      callbacks: {
+        onReady: () => void;
+        onSubmit: (formData: Record<string, unknown>) => Promise<void>;
+        onError: (error: unknown) => void;
+      };
+    },
+  ) => Promise<MercadoPagoBrickController>;
+};
+type MercadoPagoInstance = { bricks: () => MercadoPagoBrickBuilder };
+type MercadoPagoConstructor = new (publicKey: string, options?: { locale: string }) => MercadoPagoInstance;
+
+declare global {
+  interface Window {
+    MercadoPago?: MercadoPagoConstructor;
+  }
+}
+
+const MERCADO_PAGO_PUBLIC_KEY = "APP_USR-12bc683e-f8fb-4f9d-b912-96749618559c";
+
+async function loadMercadoPagoSdk() {
+  if (window.MercadoPago) return;
+
+  let script = document.querySelector<HTMLScriptElement>('script[data-nexor-mercado-pago="true"]');
+  if (!script) {
+    script = document.createElement("script");
+    script.src = "https://sdk.mercadopago.com/js/v2";
+    script.async = true;
+    script.dataset.nexorMercadoPago = "true";
+    document.head.appendChild(script);
+  }
+
+  if (!window.MercadoPago) {
+    await new Promise<void>((resolve, reject) => {
+      if (window.MercadoPago) {
+        resolve();
+        return;
+      }
+      script?.addEventListener("load", () => resolve(), { once: true });
+      script?.addEventListener("error", () => reject(new Error("Não foi possível carregar o formulário seguro do Mercado Pago.")), { once: true });
+    });
+  }
+
+  if (!window.MercadoPago) {
+    throw new Error("O formulário seguro do Mercado Pago não ficou disponível. Atualize a página e tente novamente.");
+  }
+}
+
+function CardPaymentForm({
+  amount,
+  onSubmit,
+  onPaymentResult,
+  onError,
+}: {
+  amount: number;
+  onSubmit: (formData: Record<string, unknown>) => Promise<CardPaymentResult>;
+  onPaymentResult: (result: CardPaymentResult) => void;
+  onError: (message: string) => void;
+}) {
+  const [loadingBrick, setLoadingBrick] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    let controller: MercadoPagoBrickController | null = null;
+
+    const renderBrick = async () => {
+      try {
+        await loadMercadoPagoSdk();
+        if (!active) return;
+
+        const MercadoPago = window.MercadoPago;
+        if (!MercadoPago) throw new Error("Biblioteca do Mercado Pago indisponível.");
+
+        const mp = new MercadoPago(MERCADO_PAGO_PUBLIC_KEY, { locale: "pt-BR" });
+        controller = await mp.bricks().create("cardPayment", "nexor-card-payment-brick", {
+          initialization: { amount },
+          callbacks: {
+            onReady: () => {
+              if (active) setLoadingBrick(false);
+            },
+            onSubmit: async (formData) => {
+              try {
+                const result = await onSubmit(formData);
+                if (active) onPaymentResult(result);
+              } catch (cause) {
+                const message = cause instanceof Error ? cause.message : "Não foi possível processar o cartão.";
+                if (active) onError(message);
+                throw cause instanceof Error ? cause : new Error(message);
+              }
+            },
+            onError: (cause) => {
+              console.error("Nexor: erro no formulário de cartão do Mercado Pago.", cause);
+              if (active) {
+                setLoadingBrick(false);
+                onError("O formulário de cartão apresentou um erro. Confira os dados ou atualize a página.");
+              }
+            },
+          },
+        });
+
+        if (!active && controller) {
+          await controller.unmount();
+          controller = null;
+        }
+      } catch (cause) {
+        console.error("Nexor: não foi possível carregar o Card Payment Brick.", cause);
+        if (active) {
+          setLoadingBrick(false);
+          onError(cause instanceof Error ? cause.message : "Não foi possível carregar o formulário de cartão.");
+        }
+      }
+    };
+
+    void renderBrick();
+
+    return () => {
+      active = false;
+      if (controller) void controller.unmount();
+    };
+  }, [amount, onSubmit, onPaymentResult, onError]);
+
+  return (
+    <div className="mt-5 rounded-xl border border-white/10 bg-white p-3 sm:p-4">
+      {loadingBrick && <p className="mb-3 text-center text-xs text-slate-600">Carregando formulário seguro de cartão...</p>}
+      <div id="nexor-card-payment-brick" />
+      <p className="mt-3 text-center text-[10px] leading-5 text-slate-500">Os dados do cartão são tokenizados pelo Mercado Pago e processados com segurança.</p>
+    </div>
+  );
+}
 type OrderAccess = { status: string; approved: boolean; download_url?: string | null; payment_message?: string | null; download_message?: string | null; status_detail?: string | null; payment_status_detail?: string | null; payment_live_mode?: boolean | null; live_mode?: boolean | null; diagnostic_stage?: string; retrying?: boolean; error?: string };
 
 export const Route = createFileRoute("/comprar")({
@@ -94,28 +230,8 @@ function PurchasePage() {
       .finally(() => { if (active) setLoading(false); });
     const queryParams = new URLSearchParams(window.location.search);
     const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-    const queryOrderId = queryParams.get("order_id") ?? "";
-    const queryAccessToken = queryParams.get("access_token") ?? "";
-    const hashOrderId = hashParams.get("order_id") ?? "";
-    const hashAccessToken = hashParams.get("access_token") ?? "";
-
-    // O Checkout Pro retorna nesta URL dentro do popup. Fecha somente a janela
-    // secundária; a página principal permanece aberta e continua consultando o pedido.
-    if (queryOrderId && queryAccessToken && !hashOrderId && !hashAccessToken) {
-      try {
-        window.opener?.postMessage(
-          { type: "nexor-payment-popup-return", order_id: queryOrderId },
-          window.location.origin,
-        );
-      } catch {
-        // A confirmação também é acompanhada pelo polling da página principal.
-      }
-      window.close();
-      return () => { active = false; };
-    }
-
-    const id = queryOrderId || hashOrderId;
-    const token = queryAccessToken || hashAccessToken;
+    const id = queryParams.get("order_id") ?? hashParams.get("order_id") ?? "";
+    const token = queryParams.get("access_token") ?? hashParams.get("access_token") ?? "";
     if (id && token) {
       setOrderId(id); setAccessToken(token);
       void checkOrder(id, token);
@@ -136,29 +252,10 @@ function PurchasePage() {
     : "A definir";
 
   async function startCheckout(method: "pix" | "card") {
-    // Abrir a janela diretamente no clique evita que o navegador bloqueie o popup
-    // depois da chamada assíncrona ao servidor.
-    const cardPopup = method === "card"
-      ? window.open("about:blank", "_blank", "popup=yes,width=520,height=760,resizable=yes,scrollbars=yes")
-      : null;
-
-    if (method === "card" && !cardPopup) {
-      setError("O navegador bloqueou a janela de pagamento. Permita pop-ups para este site e tente novamente.");
-      return;
-    }
-
-    if (cardPopup) {
-      cardPopup.document.title = "Pagamento seguro | Nexor";
-      cardPopup.document.body.innerHTML =
-        '<main style="font-family:Arial,sans-serif;background:#0b0c0e;color:#f2f2f0;min-height:100vh;display:grid;place-items:center;text-align:center;padding:24px"><div><h2>Preparando pagamento seguro</h2><p style="color:#aaa">Você será direcionado ao ambiente protegido do Mercado Pago.</p></div></main>';
-    }
-
-    setBusy(true); setError(""); setCheckout(null); setOrderStatus(null);
+    setBusy(true); setError(""); setCheckout(null); setOrderStatus(null); setPaymentNotice("");
     try {
       const { data, error: invokeError } = await paymentSupabase.functions.invoke("create-checkout", { body: { email, method } });
       if (invokeError) {
-        // Supabase wraps non-2xx Edge Function responses in FunctionsHttpError.
-        // Read the JSON body so the buyer sees the actual server-side reason.
         const context = (invokeError as { context?: Response }).context;
         if (context && typeof context.json === "function") {
           try {
@@ -174,22 +271,62 @@ function PurchasePage() {
       const result = data as Checkout;
       setOrderId(result.order_id); setAccessToken(result.access_token);
       window.history.replaceState(null, "", `/comprar#order_id=${encodeURIComponent(result.order_id)}&access_token=${encodeURIComponent(result.access_token)}`);
+      setCheckout(result);
       if (result.method === "card") {
-        if (!result.checkout_url) throw new Error("O Mercado Pago não retornou o endereço do checkout.");
-        if (!cardPopup || cardPopup.closed) {
-          throw new Error("A janela de pagamento foi fechada antes de abrir o Mercado Pago. Tente novamente.");
-        }
-        cardPopup.location.href = result.checkout_url;
-        cardPopup.focus();
-      } else {
-        setCheckout(result);
-        void checkOrder(result.order_id, result.access_token);
+        setPaymentNotice("Preencha os dados do cartão abaixo para concluir a compra nesta página.");
       }
+      void checkOrder(result.order_id, result.access_token);
     } catch (cause) {
-      if (cardPopup && !cardPopup.closed) cardPopup.close();
       setError(cause instanceof Error ? cause.message : "Não foi possível iniciar o pagamento.");
     } finally { setBusy(false); }
   }
+
+  const submitCardPayment = useCallback(async (formData: Record<string, unknown>): Promise<CardPaymentResult> => {
+    if (!orderId || !accessToken) throw new Error("Pedido não identificado. Inicie a compra novamente.");
+    setError("");
+    const { data, error: invokeError } = await paymentSupabase.functions.invoke("process-card-payment", {
+      body: {
+        order_id: orderId,
+        access_token: accessToken,
+        payment_attempt_id: crypto.randomUUID(),
+        form_data: formData,
+      },
+    });
+
+    if (invokeError) {
+      const context = (invokeError as { context?: Response }).context;
+      if (context && typeof context.json === "function") {
+        try {
+          const details = await context.clone().json() as { error?: string };
+          if (details.error) throw new Error(details.error);
+        } catch (cause) {
+          if (cause instanceof Error && cause.message !== invokeError.message) throw cause;
+        }
+      }
+      throw invokeError;
+    }
+    if (data?.error) throw new Error(String(data.error));
+    return data as CardPaymentResult;
+  }, [orderId, accessToken]);
+
+  const handleCardPaymentResult = useCallback((result: CardPaymentResult) => {
+    const status = String(result.status ?? "").toLowerCase();
+    if (status === "approved") {
+      setError("");
+      setPaymentNotice("Pagamento aprovado. Estamos liberando seu download...");
+    } else if (["pending", "in_process", "in_mediation"].includes(status)) {
+      setError("");
+      setPaymentNotice("Pagamento enviado ao Mercado Pago. Aguardando confirmação...");
+    } else {
+      setPaymentNotice("O Mercado Pago não aprovou esta tentativa. Você pode conferir os dados e tentar novamente.");
+      setError(result.status_detail ? "Retorno do Mercado Pago: " + result.status_detail : "Pagamento não aprovado. Tente outro cartão.");
+    }
+    if (orderId && accessToken) void checkOrder(orderId, accessToken);
+  }, [orderId, accessToken, checkOrder]);
+
+  const handleCardBrickError = useCallback((message: string) => {
+    setError(message);
+  }, []);
 
   async function copyPix() {
     if (!checkout || checkout.method !== "pix" || !checkout.qr_code) return;
@@ -254,6 +391,16 @@ function PurchasePage() {
             </div>
             {busy && <p className="mt-4 text-center text-xs text-white/45">Preparando pagamento seguro...</p>}
             {error && <div role="alert" className="mt-4 rounded-lg border border-red-400/20 bg-red-400/[0.06] p-3 text-xs leading-5 text-red-100">{error}</div>}
+            {checkout?.method === "card" && !orderStatus?.approved && <div className="mt-5">
+              <h3 className="text-sm font-medium">Pagamento com cartão</h3>
+              <p className="mt-1 text-xs leading-5 text-white/45">Finalize sua compra sem sair do site da Nexor.</p>
+              <CardPaymentForm
+                amount={checkout.amount}
+                onSubmit={submitCardPayment}
+                onPaymentResult={handleCardPaymentResult}
+                onError={handleCardBrickError}
+              />
+            </div>}
             {checkout?.method === "pix" && !orderStatus?.approved && <div className="mt-5 rounded-xl border border-white/10 bg-black/20 p-4">
               <h3 className="text-sm font-medium">Pague com Pix</h3>
               {checkout.qr_code_base64 && <img src={`data:image/png;base64,${checkout.qr_code_base64}`} alt="QR Code Pix" className="mx-auto my-4 h-48 w-48 rounded-lg bg-white p-2" />}
