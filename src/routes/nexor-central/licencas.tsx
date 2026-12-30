@@ -8,7 +8,7 @@ export const Route = createFileRoute("/nexor-central/licencas")({
   component: LicensesPage,
 });
 
-const API_URL = import.meta.env["VITE_SUPABASE_URL"] as string;
+const API_URL = "https://ycextgdtqwafdzmbthci.supabase.co";
 const API_KEY = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string;
 type License = { id: string; code_suffix: string; status: "active" | "revoked"; device_hash: string | null; activated_at: string | null; created_at: string; order_reference: string | null; revoked_at: string | null };
 
