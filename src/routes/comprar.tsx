@@ -14,7 +14,7 @@ type MercadoPagoBrickBuilder = {
     brick: string,
     containerId: string,
     settings: {
-      initialization: { amount: number };
+      initialization: { amount: number; payer: { email: string } };
       callbacks: {
         onReady: () => void;
         onSubmit: (formData: Record<string, unknown>) => Promise<void>;
@@ -64,11 +64,13 @@ async function loadMercadoPagoSdk() {
 
 function CardPaymentForm({
   amount,
+  email,
   onSubmit,
   onPaymentResult,
   onError,
 }: {
   amount: number;
+  email: string;
   onSubmit: (formData: Record<string, unknown>) => Promise<CardPaymentResult>;
   onPaymentResult: (result: CardPaymentResult) => void;
   onError: (message: string) => void;
@@ -89,7 +91,7 @@ function CardPaymentForm({
 
         const mp = new MercadoPago(MERCADO_PAGO_PUBLIC_KEY, { locale: "pt-BR" });
         controller = await mp.bricks().create("cardPayment", "nexor-card-payment-brick", {
-          initialization: { amount },
+          initialization: { amount, payer: { email } },
           callbacks: {
             onReady: () => {
               if (active) setLoadingBrick(false);
@@ -133,7 +135,7 @@ function CardPaymentForm({
       active = false;
       if (controller) void controller.unmount();
     };
-  }, [amount, onSubmit, onPaymentResult, onError]);
+  }, [amount, email, onSubmit, onPaymentResult, onError]);
 
   return (
     <div className="mt-5 rounded-xl border border-white/10 bg-white p-3 sm:p-4">
@@ -396,6 +398,7 @@ function PurchasePage() {
               <p className="mt-1 text-xs leading-5 text-white/45">Finalize sua compra sem sair do site da Nexor.</p>
               <CardPaymentForm
                 amount={checkout.amount}
+                email={email}
                 onSubmit={submitCardPayment}
                 onPaymentResult={handleCardPaymentResult}
                 onError={handleCardBrickError}
