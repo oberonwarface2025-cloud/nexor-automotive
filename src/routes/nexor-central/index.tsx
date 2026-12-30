@@ -20,7 +20,7 @@ const PRODUCT_ID = "8cf38205-0f40-4e02-a7cc-d64e4c880b9e";
 const PAYMENT_SUPABASE_URL = import.meta.env["VITE_PAYMENT_SUPABASE_URL"] as string;
 const PAYMENT_SUPABASE_KEY = import.meta.env["VITE_PAYMENT_SUPABASE_PUBLISHABLE_KEY"] as string;
 
-async function paymentAdminSalesRequest(): Promise<{ orders: Order[]; summary: Summary }> {
+async function paymentAdminSalesRequest(): Promise<{ orders: Order[]; summary: Summary; product: Pick<Product, "name" | "price_cents" | "active"> }> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session?.access_token) throw new Error("Sua sessão expirou. Entre novamente no painel.");
   if (!PAYMENT_SUPABASE_URL || !PAYMENT_SUPABASE_KEY) {
@@ -38,23 +38,23 @@ async function paymentAdminSalesRequest(): Promise<{ orders: Order[]; summary: S
   if (!response.ok) {
     throw new Error(result.error || "Não foi possível carregar as vendas do banco de pagamentos.");
   }
-  return result as { orders: Order[]; summary: Summary };
+  return result as { orders: Order[]; summary: Summary; product: Pick<Product, "name" | "price_cents" | "active"> };
 }
 
-async function paymentAdminRequest(method: "GET" | "POST", priceCents?: number) {
+async function paymentAdminRequest(priceCents: number) {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session?.access_token) throw new Error("Sua sessão expirou. Entre novamente no painel.");
   if (!PAYMENT_SUPABASE_URL || !PAYMENT_SUPABASE_KEY) {
     throw new Error("Integração de pagamentos ainda não configurada no site.");
   }
   const response = await fetch(`${PAYMENT_SUPABASE_URL}/functions/v1/update-product-price`, {
-    method,
+    method: "POST",
     headers: {
       "Content-Type": "application/json",
       apikey: PAYMENT_SUPABASE_KEY,
       Authorization: `Bearer ${session.access_token}`,
     },
-    ...(method === "POST" ? { body: JSON.stringify({ price_cents: priceCents }) } : {}),
+    body: JSON.stringify({ price_cents: priceCents }),
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error([result.error || "Não foi possível sincronizar o preço com o checkout.", result.detail].filter(Boolean).join(" "));
@@ -94,22 +94,21 @@ function AdminDashboard() {
   const [error, setError] = useState("");
 
   const loadData = useCallback(async () => {
-    const [productResult, versionsResult, salesResult, paymentProduct] = await Promise.all([
+    const [productResult, versionsResult, salesResult] = await Promise.all([
       supabase.from("products").select("*").eq("id", PRODUCT_ID).single(),
       supabase.from("product_versions").select("*").eq("product_id", PRODUCT_ID).order("created_at", { ascending: false }),
       paymentAdminSalesRequest(),
-      paymentAdminRequest("GET"),
     ]);
     if (productResult.error) throw productResult.error;
     if (versionsResult.error) throw versionsResult.error;
-    // O checkout usa o banco de pagamentos; o painel deve mostrar exatamente o mesmo preço.
+    // O preço e o status vêm do mesmo banco usado pelo checkout, na mesma consulta das vendas.
     const synchronizedProduct = {
       ...productResult.data,
-      price_cents: paymentProduct.price_cents,
-      active: paymentProduct.active,
+      price_cents: salesResult.product.price_cents,
+      active: salesResult.product.active,
     };
     setProduct(synchronizedProduct);
-    setPrice(paymentProduct.price_cents == null ? "" : (paymentProduct.price_cents / 100).toFixed(2).replace(".", ","));
+    setPrice(salesResult.product.price_cents == null ? "" : (salesResult.product.price_cents / 100).toFixed(2).replace(".", ","));
     setVersions(versionsResult.data ?? []);
     setOrders(salesResult.orders ?? []);
     setSummary(salesResult.summary ?? {
@@ -168,7 +167,7 @@ function AdminDashboard() {
       const value = Number(normalized);
       if (!Number.isFinite(value) || value <= 0 || value > 999999) throw new Error("Informe um preço válido maior que zero.");
       const cents = Math.round(value * 100);
-      const updated = await paymentAdminRequest("POST", cents);
+      const updated = await paymentAdminRequest(cents);
       setProduct({ ...product, price_cents: updated.price_cents, active: updated.active });
       setPrice((updated.price_cents / 100).toFixed(2).replace(".", ","));
       setNotice("Preço atualizado no banco usado pelo checkout. As próximas compras usarão esse valor.");
