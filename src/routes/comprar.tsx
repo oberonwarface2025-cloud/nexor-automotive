@@ -221,13 +221,32 @@ function PurchasePage() {
 
   useEffect(() => {
     let active = true;
+    // Mostra imediatamente o último preço recebido e atualiza em segundo plano.
+    // O servidor continua sendo a fonte oficial; o cache nunca é usado para criar cobranças.
+    const productCacheKey = "nexor-public-product-v1";
+    try {
+      const cached = localStorage.getItem(productCacheKey);
+      if (cached) {
+        const parsed = JSON.parse(cached) as PublicProduct;
+        if (parsed && typeof parsed.name === "string" && Number.isFinite(parsed.price_cents) && parsed.price_cents > 0) {
+          setProduct(parsed);
+          setLoading(false);
+        }
+      }
+    } catch {
+      localStorage.removeItem(productCacheKey);
+    }
     paymentSupabase.functions.invoke("create-checkout", { method: "GET" })
       .then(({ data, error: loadError }) => {
         if (loadError) throw loadError;
-        if (active && data?.product) setProduct(data.product as PublicProduct);
+        if (active && data?.product) {
+          const freshProduct = data.product as PublicProduct;
+          setProduct(freshProduct);
+          try { localStorage.setItem(productCacheKey, JSON.stringify(freshProduct)); } catch { /* cache opcional */ }
+        }
       })
       .catch((cause) => {
-        if (active) setError(cause instanceof Error ? cause.message : "Não foi possível carregar o preço.");
+        if (active && !product) setError(cause instanceof Error ? cause.message : "Não foi possível carregar o preço.");
       })
       .finally(() => { if (active) setLoading(false); });
     const queryParams = new URLSearchParams(window.location.search);
