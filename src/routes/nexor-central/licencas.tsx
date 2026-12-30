@@ -30,7 +30,7 @@ function LicensesPage() {
     }
     let response: Response;
     try {
-      response = await fetch(`${endpoint.replace(/\\/+$/, "")}/functions/v1/launcher-license`, {
+      response = await fetch(`${endpoint.replace(/\/+$/, "")}/functions/v1/launcher-license`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
