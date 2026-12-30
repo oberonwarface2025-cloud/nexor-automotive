@@ -232,6 +232,15 @@ Deno.serve(async (req) => {
         .eq("id", order.id);
 
       if (updateError) throw updateError;
+
+      // Refunds and chargebacks revoke the paid license immediately.
+      if (nextStatus === "refunded" || nextStatus === "chargeback") {
+        const { error: revokeError } = await db.from("launcher_licenses")
+          .update({ status: "revoked", revoked_at: new Date().toISOString() })
+          .eq("order_reference", order.id)
+          .eq("status", "active");
+        if (revokeError) throw revokeError;
+      }
     }
 
     const { error: eventError } = await db.from("payment_events").upsert({
