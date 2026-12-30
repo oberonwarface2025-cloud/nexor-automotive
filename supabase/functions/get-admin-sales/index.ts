@@ -31,7 +31,7 @@ async function isAuthorizedAdmin(req: Request): Promise<{ ok: boolean; reason?: 
   if (!userResponse.ok) return { ok: false, reason: "Sessão administrativa inválida ou expirada." };
 
   const user = await userResponse.json();
-  if (!user?.id || String(user.email ?? "").toLowerCase() !== "weltontavares01@gmail.com") {
+  if (!user?.id || String(user.email ?? "").toLowerCase() !== "weltomtavares01@gmail.com") {
     return { ok: false, reason: "Conta sem autorização administrativa." };
   }
 
