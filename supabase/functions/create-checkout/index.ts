@@ -201,6 +201,20 @@ Deno.serve(async (req) => {
 
     const notificationUrl = supabaseUrl.replace(/\/$/, "") + "/functions/v1/mercadopago-webhook";
     const amount = Number((order.amount_cents / 100).toFixed(2));
+
+    // Para cartão, cria apenas o pedido. Os dados tokenizados são enviados
+    // pelo Card Payment Brick à função segura process-card-payment.
+    // O fluxo Pix abaixo permanece separado e inalterado.
+    if (method === "card") {
+      return reply(req, {
+        method: "card",
+        order_id: order.id,
+        access_token: accessToken,
+        amount,
+        description: product.name,
+      });
+    }
+
     let response: Response;
 
     if (method === "pix") {
