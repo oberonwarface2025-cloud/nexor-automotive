@@ -11,3 +11,5 @@ verify_jwt = false
 verify_jwt = false
 [functions.process-card-payment]
 verify_jwt = false
+[functions.get-admin-sales]
+verify_jwt = false
