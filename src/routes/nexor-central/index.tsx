@@ -7,7 +7,7 @@ import type { Tables } from "@/integrations/supabase/types";
 
 type Product = Tables<"products">;
 type Version = Tables<"product_versions">;
-type Order = Pick<Tables<"orders">, "id" | "product_name_snapshot" | "amount_cents" | "status" | "created_at" | "customer_id">;
+type Order = Pick<Tables<"orders">, "id" | "product_name_snapshot" | "amount_cents" | "status" | "created_at" | "customer_id"> & { buyer_email: string | null };
 type Summary = { total_orders: number; approved_orders: number; pending_orders: number; rejected_orders: number; refunded_orders: number; approved_revenue_cents: number; total_customers: number };
 
 export const Route = createFileRoute("/nexor-central/")({
@@ -19,6 +19,27 @@ const ADMIN_EMAIL = "weltomtavares01@gmail.com";
 const PRODUCT_ID = "8cf38205-0f40-4e02-a7cc-d64e4c880b9e";
 const PAYMENT_SUPABASE_URL = import.meta.env["VITE_PAYMENT_SUPABASE_URL"] as string;
 const PAYMENT_SUPABASE_KEY = import.meta.env["VITE_PAYMENT_SUPABASE_PUBLISHABLE_KEY"] as string;
+
+async function paymentAdminSalesRequest(): Promise<{ orders: Order[]; summary: Summary }> {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session?.access_token) throw new Error("Sua sessão expirou. Entre novamente no painel.");
+  if (!PAYMENT_SUPABASE_URL || !PAYMENT_SUPABASE_KEY) {
+    throw new Error("Integração de pagamentos ainda não configurada no site.");
+  }
+
+  const response = await fetch(`${PAYMENT_SUPABASE_URL}/functions/v1/get-admin-sales`, {
+    method: "GET",
+    headers: {
+      apikey: PAYMENT_SUPABASE_KEY,
+      Authorization: `Bearer ${session.access_token}`,
+    },
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(result.error || "Não foi possível carregar as vendas do banco de pagamentos.");
+  }
+  return result as { orders: Order[]; summary: Summary };
+}
 
 async function paymentAdminRequest(method: "GET" | "POST", priceCents?: number) {
   const { data: { session } } = await supabase.auth.getSession();
@@ -73,17 +94,14 @@ function AdminDashboard() {
   const [error, setError] = useState("");
 
   const loadData = useCallback(async () => {
-    const [productResult, versionsResult, ordersResult, summaryResult, paymentProduct] = await Promise.all([
+    const [productResult, versionsResult, salesResult, paymentProduct] = await Promise.all([
       supabase.from("products").select("*").eq("id", PRODUCT_ID).single(),
       supabase.from("product_versions").select("*").eq("product_id", PRODUCT_ID).order("created_at", { ascending: false }),
-      supabase.from("orders").select("id,product_name_snapshot,amount_cents,status,created_at,customer_id").order("created_at", { ascending: false }).limit(20),
-      supabase.rpc("get_admin_dashboard"),
+      paymentAdminSalesRequest(),
       paymentAdminRequest("GET"),
     ]);
     if (productResult.error) throw productResult.error;
     if (versionsResult.error) throw versionsResult.error;
-    if (ordersResult.error) throw ordersResult.error;
-    if (summaryResult.error) throw summaryResult.error;
     // O checkout usa o banco de pagamentos; o painel deve mostrar exatamente o mesmo preço.
     const synchronizedProduct = {
       ...productResult.data,
@@ -93,8 +111,11 @@ function AdminDashboard() {
     setProduct(synchronizedProduct);
     setPrice(paymentProduct.price_cents == null ? "" : (paymentProduct.price_cents / 100).toFixed(2).replace(".", ","));
     setVersions(versionsResult.data ?? []);
-    setOrders(ordersResult.data ?? []);
-    setSummary(summaryResult.data as unknown as Summary);
+    setOrders(salesResult.orders ?? []);
+    setSummary(salesResult.summary ?? {
+      total_orders: 0, approved_orders: 0, pending_orders: 0, rejected_orders: 0,
+      refunded_orders: 0, approved_revenue_cents: 0, total_customers: 0,
+    });
     const { data: trialData } = await (supabase as any).from("trial_config").select("file_name,active").eq("id", "main").maybeSingle();
     setTrialFileName(trialData?.file_name ?? "");
     setTrialActive(Boolean(trialData?.active));
@@ -263,7 +284,7 @@ function AdminDashboard() {
             ].map(({ title, value, icon: Icon }) => <article key={title} className="rounded-xl border border-white/[0.08] bg-[#121517] p-5"><div className="flex items-center justify-between text-xs text-white/45"><span>{title}</span><Icon size={17} /></div><p className="mt-6 text-2xl font-medium">{value}</p><p className="mt-2 text-[11px] text-white/30">Dados carregados do Supabase</p></article>)}
           </div>
           <div className="mt-7 grid gap-5 xl:grid-cols-[1.2fr_.8fr]">
-            <section className="rounded-xl border border-white/[0.08] bg-[#121517] p-5"><h2 className="text-sm font-medium">Pedidos recentes</h2><div className="mt-5 space-y-3">{orders.length ? orders.slice(0, 5).map((order) => <div key={order.id} className="flex items-center justify-between gap-4 border-b border-white/[0.06] pb-3 text-xs"><div><p className="text-white/80">{order.product_name_snapshot}</p><p className="mt-1 text-[10px] text-white/35">{new Date(order.created_at).toLocaleString("pt-BR")}</p></div><div className="text-right"><p>{money(order.amount_cents)}</p><p className="mt-1 text-[10px] text-white/40">{order.status}</p></div></div>) : <p className="py-8 text-center text-xs text-white/35">Nenhum pedido registrado ainda.</p>}</div></section>
+            <section className="rounded-xl border border-white/[0.08] bg-[#121517] p-5"><h2 className="text-sm font-medium">Pedidos recentes</h2><div className="mt-5 space-y-3">{orders.length ? orders.slice(0, 5).map((order) => <div key={order.id} className="flex items-center justify-between gap-4 border-b border-white/[0.06] pb-3 text-xs"><div><p className="text-white/80">{order.product_name_snapshot}</p><p className="mt-1 text-[10px] text-white/50">{order.buyer_email || "E-mail não disponível"}</p><p className="mt-1 text-[10px] text-white/35">{new Date(order.created_at).toLocaleString("pt-BR")}</p></div><div className="text-right"><p>{money(order.amount_cents)}</p><p className="mt-1 text-[10px] text-white/40">{order.status}</p></div></div>) : <p className="py-8 text-center text-xs text-white/35">Nenhum pedido registrado ainda.</p>}</div></section>
             <section className="rounded-xl border border-white/[0.08] bg-[#121517] p-5"><h2 className="text-sm font-medium">Produto publicado</h2><p className="mt-5 text-lg">{product?.name}</p><p className="mt-1 text-sm text-white/50">{money(product?.price_cents)}</p><div className="mt-4 flex items-center gap-2 text-xs">{product?.active ? <><CheckCircle2 size={15} className="text-emerald-300" /> Venda ativa</> : <><FileClock size={15} className="text-amber-200" /> Venda desativada</>}</div><button onClick={() => setSection("product")} className="mt-6 rounded-lg border border-white/10 px-4 py-2.5 text-xs text-white/70 hover:bg-white/5">Configurar produto</button></section>
           </div>
         </div>}
@@ -288,7 +309,7 @@ function AdminDashboard() {
           <section className="rounded-xl border border-white/[0.08] bg-[#121517] p-6"><h2 className="text-sm font-medium">Como funciona</h2><ol className="mt-5 space-y-4 text-xs leading-6 text-white/50"><li>1. O visitante acessa a página Teste grátis e informa nome e e-mail.</li><li>2. O cadastro é salvo no Supabase.</li><li>3. Após o cadastro, o site mostra o download do APK configurado aqui.</li><li>4. O período de uma hora deve ser aplicado pelo próprio APK de teste.</li></ol><p className="mt-5 rounded-lg border border-amber-300/15 bg-amber-300/[0.05] p-4 text-xs leading-5 text-amber-100/70">O link do arquivo de teste é público. O cadastro registra os interessados, mas não impede que alguém compartilhe o endereço do APK.</p></section>
         </div>}
 
-        {section === "orders" && <section className="mt-7 rounded-xl border border-white/[0.08] bg-[#121517] p-6"><h2 className="text-sm font-medium">Todos os pedidos recentes</h2><div className="mt-5 overflow-x-auto"><table className="w-full min-w-[620px] text-left text-xs"><thead className="text-[10px] uppercase tracking-wide text-white/35"><tr><th className="pb-3">Pedido</th><th className="pb-3">Produto</th><th className="pb-3">Valor</th><th className="pb-3">Status</th><th className="pb-3">Data</th></tr></thead><tbody>{orders.map((order) => <tr key={order.id} className="border-t border-white/[0.06] text-white/65"><td className="py-4 font-mono">{order.id.slice(0, 8)}</td><td>{order.product_name_snapshot}</td><td>{money(order.amount_cents)}</td><td>{order.status}</td><td>{new Date(order.created_at).toLocaleString("pt-BR")}</td></tr>)}</tbody></table>{!orders.length && <p className="py-8 text-center text-xs text-white/35">Nenhum pedido registrado ainda.</p>}</div></section>}
+        {section === "orders" && <section className="mt-7 rounded-xl border border-white/[0.08] bg-[#121517] p-6"><h2 className="text-sm font-medium">Todos os pedidos recentes</h2><div className="mt-5 overflow-x-auto"><table className="w-full min-w-[780px] text-left text-xs"><thead className="text-[10px] uppercase tracking-wide text-white/35"><tr><th className="pb-3">Pedido</th><th className="pb-3">Comprador (e-mail)</th><th className="pb-3">Produto</th><th className="pb-3">Valor</th><th className="pb-3">Status</th><th className="pb-3">Data</th></tr></thead><tbody>{orders.map((order) => <tr key={order.id} className="border-t border-white/[0.06] text-white/65"><td className="py-4 font-mono">{order.id.slice(0, 8)}</td><td className="pr-4 text-white/80">{order.buyer_email || "Não informado"}</td><td>{order.product_name_snapshot}</td><td>{money(order.amount_cents)}</td><td>{order.status}</td><td>{new Date(order.created_at).toLocaleString("pt-BR")}</td></tr>)}</tbody></table>{!orders.length && <p className="py-8 text-center text-xs text-white/35">Nenhum pedido registrado ainda.</p>}</div></section>}
 
         {section === "payments" && <div className="mt-7 grid gap-5 xl:grid-cols-2">
           <section className="rounded-xl border border-white/[0.08] bg-[#121517] p-6"><div className="flex items-center gap-3"><CreditCard size={19} /><h2 className="text-sm font-medium">Mercado Pago</h2></div><p className="mt-4 text-xs leading-6 text-white/45">O backend de checkout está implementado: Pix com QR Code e código copia e cola, cartão pelo Checkout Pro, webhook com conferência do pagamento na API do Mercado Pago e liberação do APK por link temporário. As três Edge Functions (create-checkout, mercadopago-webhook e order-access) já estão publicadas no projeto Supabase. Os segredos do Mercado Pago devem permanecer cadastrados somente no servidor.</p><div className="mt-5 rounded-lg border border-amber-300/15 bg-amber-300/[0.05] p-4 text-xs leading-5 text-amber-100/70">Não cole seu Access Token nesta tela nem em código do navegador. Ele precisa ser cadastrado como segredo de servidor (MERCADOPAGO_ACCESS_TOKEN). O token nunca deve ser gravado em tabela pública ou enviado ao frontend.</div><div className="mt-5 flex items-center gap-2 text-xs text-amber-100/60"><CheckCircle2 size={15} className="text-emerald-300" /> Edge Functions publicadas · aguardando teste real de pagamento</div></section>
