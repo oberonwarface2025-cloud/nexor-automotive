@@ -36,7 +36,7 @@ async function paymentAdminSalesRequest(): Promise<{ orders: Order[]; summary: S
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(result.error || "Não foi possível carregar as vendas do banco de pagamentos.");
+    throw new Error([result.error || "Não foi possível carregar as vendas do banco de pagamentos.", result.detail].filter(Boolean).join(" "));
   }
   return result as { orders: Order[]; summary: Summary; product: Pick<Product, "name" | "price_cents" | "active"> };
 }
