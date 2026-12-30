@@ -89,11 +89,10 @@ function Index() {
               <img src="https://www.roadstarbrasil.com.br/images/produtos/918/rs918brproline.png" alt="Painel frontal original da central Roadstar RS-918BR Pro Line" loading="lazy" style={{ display: "block", width: "100%", height: "auto", position: "relative", zIndex: 1 }} />
               <div aria-hidden="true" style={{ position: "absolute", zIndex: 2, left: "8.82%", top: "5.6%", width: "83.18%", height: "87.2%", background: "#000000", overflow: "hidden" }} />
               <div className="roadstar-screen-overlay" style={{ position: "absolute", zIndex: 3, left: "8.82%", top: "6.46%", width: "83.18%", height: "86.04%", overflow: "hidden", borderRadius: "1px", background: "#000000" }}>
-                <img src={src} alt={label + " Nexor Launcher aplicado na tela da Roadstar RS-918BR"} loading="lazy" style={{ display: "block", width: "100%", height: "100%", objectFit: "cover", objectPosition: "center", background: "#000000" }} />
+                <img src={src} alt={label + " Nexor Launcher aplicado na tela da Roadstar RS-918BR"} loading="lazy" style={{ display: "block", width: "100%", height: "100%", objectFit: "fill", objectPosition: "center", background: "#000000" }} />
               </div>
             </div>
             <h3 style={{ margin: "18px 0 4px", fontSize: "16px", fontWeight: 600, lineHeight: 1.3 }}>{label}</h3>
-            <p style={{ margin: 0, color: "#92979c", fontSize: "13px", lineHeight: 1.4 }}>Roadstar RS-918BR Pro Line · Tela 9 polegadas</p>
           </article>)}
         </div>
       </section>
