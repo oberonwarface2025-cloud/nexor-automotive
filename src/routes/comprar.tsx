@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, Copy, CreditCard, Download, LockKeyhole, ShieldCheck, Smartphone, Zap } from "lucide-react";
+import { ArrowLeft, Check, CheckCircle2, Copy, CreditCard, Download, LockKeyhole, ShieldCheck, Smartphone, Zap } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { paymentSupabase } from "@/integrations/supabase/payment-client";
 
@@ -387,7 +387,6 @@ function PurchasePage() {
       <div className="mx-auto max-w-6xl">
         <header className="flex items-center justify-between border-b border-white/[0.07] pb-5">
           <Link to="/" className="flex items-center gap-2 text-sm font-semibold tracking-wide"><span className="text-2xl font-bold">n</span> NEXOR <span className="text-[9px] font-normal tracking-[.2em] text-white/35">LAUNCHER</span></Link>
-          <Link to="/admin/login" className="text-xs text-white/35 transition hover:text-white">Área administrativa <ArrowRight size={13} className="ml-1 inline" /></Link>
         </header>
         <div className="grid gap-8 py-7 lg:grid-cols-[1.1fr_.9fr] lg:items-start lg:gap-20 lg:py-12">
           <section className="order-2 lg:order-1">
