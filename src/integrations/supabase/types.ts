@@ -355,6 +355,53 @@ export type Database = {
           },
         ]
       }
+      trial_config: {
+        Row: {
+          active: boolean
+          apk_path: string | null
+          file_name: string | null
+          id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          apk_path?: string | null
+          file_name?: string | null
+          id: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          apk_path?: string | null
+          file_name?: string | null
+          id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      trial_leads: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email: string
+          id?: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
