@@ -45,9 +45,12 @@ Deno.serve(async (req) => {
       const authClient = createClient(authUrl, authKey, { auth: { persistSession: false } });
       const { data: authData, error: authError } = await authClient.auth.getUser(token);
       if (authError || !authData.user) return json({ error: "Sessão administrativa inválida ou expirada." }, 401);
-      const { data: role, error: roleError } = await authClient.from("user_roles")
-        .select("user_id").eq("user_id", authData.user.id).eq("role", "admin").maybeSingle();
-      if (roleError || !role) return json({ error: "Acesso administrativo não autorizado." }, 403);
+      // Restrict license administration to the verified owner account.
+      // The user identity is still validated cryptographically by the Lovable Auth project above.
+      const adminEmail = String(authData.user.email ?? "").trim().toLowerCase();
+      if (adminEmail !== "weltomtavares01@gmail.com") {
+        return json({ error: "Acesso administrativo não autorizado." }, 403);
+      }
 
       if (action === "issue") {
         const count = Math.max(1, Math.min(100, Number(body?.count) || 1));
