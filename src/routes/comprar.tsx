@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, Copy, CreditCard, Download, LockKeyhole, ShieldCheck, Smartphone, Zap } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { paymentSupabase } from "@/integrations/supabase/payment-client";
 
 import type { Tables } from "@/integrations/supabase/types";
 
@@ -35,7 +35,7 @@ function PurchasePage() {
     if (checkInFlight.current) return;
     checkInFlight.current = true;
     try {
-      const { data, error: invokeError } = await supabase.functions.invoke("order-access", {
+      const { data, error: invokeError } = await paymentSupabase.functions.invoke("order-access", {
         body: { order_id: id, access_token: token },
       });
 
@@ -62,7 +62,7 @@ function PurchasePage() {
     try {
       // A URL do pedido só carrega order_id/access_token. Após atualizar ou reabrir
       // a página, recuperamos o QR do pagamento já criado; nunca criamos outra cobrança.
-      const { data, error: invokeError } = await supabase.functions.invoke("create-checkout", {
+      const { data, error: invokeError } = await paymentSupabase.functions.invoke("create-checkout", {
         body: { action: "refresh_pix", order_id: id, access_token: token },
       });
 
@@ -83,7 +83,7 @@ function PurchasePage() {
 
   useEffect(() => {
     let active = true;
-    supabase.functions.invoke("create-checkout", { method: "GET" })
+    paymentSupabase.functions.invoke("create-checkout", { method: "GET" })
       .then(({ data, error: loadError }) => {
         if (loadError) throw loadError;
         if (active && data?.product) setProduct(data.product as PublicProduct);
@@ -118,7 +118,7 @@ function PurchasePage() {
   async function startCheckout(method: "pix" | "card") {
     setBusy(true); setError(""); setCheckout(null); setOrderStatus(null);
     try {
-      const { data, error: invokeError } = await supabase.functions.invoke("create-checkout", { body: { email, method } });
+      const { data, error: invokeError } = await paymentSupabase.functions.invoke("create-checkout", { body: { email, method } });
       if (invokeError) {
         // Supabase wraps non-2xx Edge Function responses in FunctionsHttpError.
         // Read the JSON body so the buyer sees the actual server-side reason.
@@ -161,7 +161,7 @@ function PurchasePage() {
     setBusy(true);
     setError("");
     try {
-      const { data, error: invokeError } = await supabase.functions.invoke("create-checkout", {
+      const { data, error: invokeError } = await paymentSupabase.functions.invoke("create-checkout", {
         body: { action: "refresh_pix", order_id: orderId, access_token: accessToken },
       });
       if (invokeError) {
