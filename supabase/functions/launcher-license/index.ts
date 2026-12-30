@@ -12,6 +12,22 @@ const sha256 = async (value: string) => {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 };
+const fromBase64 = (value: string) => Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
+async function licenseCryptoKey(serviceKey: string) {
+  const material = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode("nexor-license-delivery-v1:" + serviceKey),
+  );
+  return crypto.subtle.importKey("raw", material, { name: "AES-GCM" }, false, ["decrypt"]);
+}
+async function decryptLicense(value: string, serviceKey: string) {
+  const parts = value.split(".");
+  if (parts.length !== 3 || parts[0] !== "v1") throw new Error("Formato de credencial armazenada inválido.");
+  const key = await licenseCryptoKey(serviceKey);
+  const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromBase64(parts[1]) }, key, fromBase64(parts[2]));
+  return new TextDecoder().decode(decrypted);
+}
+
 const makeCode = () => {
   // Eight numeric digits; use a cryptographically secure random value.
   const value = new Uint32Array(1);
@@ -75,10 +91,48 @@ Deno.serve(async (req) => {
         if (error) throw error;
         return json({ ok: true });
       }
-      const { data: licenses, error } = await db.from("launcher_licenses")
-        .select("id,code_suffix,status,device_hash,activated_at,created_at,order_reference,revoked_at")
+      const { data: rows, error } = await db.from("launcher_licenses")
+        .select("id,code_suffix,code_ciphertext,status,device_hash,activated_at,created_at,order_reference,revoked_at")
         .order("created_at", { ascending: false }).limit(500);
       if (error) throw error;
+
+      const orderIds = [...new Set((rows ?? [])
+        .map((item) => item.order_reference)
+        .filter((value): value is string => Boolean(value)))];
+      const buyerByOrder = new Map<string, string>();
+      if (orderIds.length > 0) {
+        const { data: orders, error: ordersError } = await db.from("orders")
+          .select("id,customer:customers(email)")
+          .in("id", orderIds);
+        if (ordersError) throw ordersError;
+        for (const order of orders ?? []) {
+          const email = (order.customer as { email?: string | null } | null)?.email;
+          if (email) buyerByOrder.set(String(order.id), String(email));
+        }
+      }
+
+      const licenses = await Promise.all((rows ?? []).map(async (item) => {
+        let licenseCode: string | null = null;
+        if (item.code_ciphertext) {
+          try {
+            licenseCode = await decryptLicense(String(item.code_ciphertext), serviceRole);
+          } catch {
+            licenseCode = null;
+          }
+        }
+        return {
+          id: item.id,
+          code_suffix: item.code_suffix,
+          license_code: licenseCode,
+          buyer_email: item.order_reference ? buyerByOrder.get(String(item.order_reference)) ?? null : null,
+          status: item.status,
+          device_hash: item.device_hash,
+          activated_at: item.activated_at,
+          created_at: item.created_at,
+          order_reference: item.order_reference,
+          revoked_at: item.revoked_at,
+        };
+      }));
       return json({ ok: true, licenses });
     }
 
