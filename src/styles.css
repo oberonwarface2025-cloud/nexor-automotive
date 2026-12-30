@@ -610,3 +610,22 @@ body {
 /* Original screenshots used in the Nexor launcher demo */
 .nx-device.nx-image-preview { padding: 0 !important; background: #000; }
 .nx-device.nx-image-preview .nx-original-layout { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center; }
+
+
+/* Interactive color simulation over the original launcher screenshots */
+.nx-device.nx-image-preview { isolation: isolate; }
+.nx-device.nx-image-preview .nx-original-layout { position: relative; z-index: 0; }
+.nx-device.nx-image-preview .nx-image-tint {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+  background: var(--nx-preview-accent, #91d9c4);
+  opacity: .24;
+  mix-blend-mode: color;
+}
+.nx-custom-color { display: inline-flex; align-items: center; gap: 7px; color: var(--muted-foreground); font-size: 10px; cursor: pointer; }
+.nx-custom-color input { width: 28px; height: 28px; padding: 0; border: 1px solid var(--border); border-radius: 50%; overflow: hidden; background: transparent; cursor: pointer; }
+.nx-custom-color input::-webkit-color-swatch-wrapper { padding: 2px; }
+.nx-custom-color input::-webkit-color-swatch { border: 0; border-radius: 50%; }
+@media (max-width: 520px) { .nx-custom-color span { display: none; } }
