@@ -31,25 +31,45 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const action = String(body?.action ?? "");
 
-    // Issuing is server/admin-only. The admin secret is never shipped in the APK.
-    if (action === "issue") {
-      const expected = Deno.env.get("NEXOR_LICENSE_ADMIN_SECRET");
-      const supplied = req.headers.get("x-nexor-admin-secret") ?? "";
-      if (!expected || supplied.length < 24 || supplied !== expected) return json({ error: "Não autorizado." }, 401);
-      const count = Math.max(1, Math.min(100, Number(body?.count) || 1));
-      const orderReference = String(body?.order_reference ?? "").trim().slice(0, 120) || null;
-      const issued: string[] = [];
-      for (let i = 0; i < count; i++) {
-        const code = makeCode();
-        const { error } = await db.from("launcher_licenses").insert({
-          code_hash: await sha256(code),
-          code_suffix: code.slice(-4),
-          order_reference: count === 1 ? orderReference : null,
-        });
-        if (error) throw error;
-        issued.push(code);
+    // Admin actions require a real Supabase session and the existing admin role.
+    if (action === "issue" || action === "list" || action === "revoke") {
+      const bearer = req.headers.get("authorization") ?? "";
+      const token = bearer.startsWith("Bearer ") ? bearer.slice(7) : "";
+      if (!token) return json({ error: "Não autorizado." }, 401);
+      const { data: authData, error: authError } = await db.auth.getUser(token);
+      if (authError || !authData.user) return json({ error: "Sessão inválida." }, 401);
+      const { data: role, error: roleError } = await db.from("user_roles")
+        .select("user_id").eq("user_id", authData.user.id).eq("role", "admin").maybeSingle();
+      if (roleError || !role) return json({ error: "Acesso administrativo não autorizado." }, 403);
+
+      if (action === "issue") {
+        const count = Math.max(1, Math.min(100, Number(body?.count) || 1));
+        const orderReference = String(body?.order_reference ?? "").trim().slice(0, 120) || null;
+        const issued: string[] = [];
+        for (let i = 0; i < count; i++) {
+          const code = makeCode();
+          const { error } = await db.from("launcher_licenses").insert({
+            code_hash: await sha256(code),
+            code_suffix: code.slice(-4),
+            order_reference: count === 1 ? orderReference : null,
+          });
+          if (error) throw error;
+          issued.push(code);
+        }
+        return json({ ok: true, licenses: issued });
       }
-      return json({ ok: true, licenses: issued });
+      if (action === "revoke") {
+        const id = String(body?.id ?? "");
+        if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "ID de licença inválido." }, 400);
+        const { error } = await db.from("launcher_licenses").update({ status: "revoked", revoked_at: new Date().toISOString() }).eq("id", id);
+        if (error) throw error;
+        return json({ ok: true });
+      }
+      const { data: licenses, error } = await db.from("launcher_licenses")
+        .select("id,code_suffix,status,device_hash,activated_at,created_at,order_reference,revoked_at")
+        .order("created_at", { ascending: false }).limit(500);
+      if (error) throw error;
+      return json({ ok: true, licenses });
     }
 
     if (action !== "activate" && action !== "check") return json({ error: "Ação inválida." }, 400);
