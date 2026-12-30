@@ -63,7 +63,9 @@ function Index() {
     return () => window.cancelAnimationFrame(frame);
   }, []);
   const [infoOpen, setInfoOpen] = useState(false);
-  const [theme, setTheme] = useState("mint");\n  const [mode, setMode] = useState<"dark" | "light">("dark");\n  const [layout, setLayout] = useState(0);
+  const [theme, setTheme] = useState("mint");
+  const [mode, setMode] = useState<"dark" | "light">("dark");
+  const [layout, setLayout] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const navLinks = [{ label: "O launcher", href: "#launcher" }, { label: "Recursos", href: "#recursos" }, { label: "Teste grátis", href: "/teste-gratis" }, { label: "Comprar", href: "/comprar" }, { label: "Minha conta", href: "/minha-nexor" }];
   return <div id="inicio">
